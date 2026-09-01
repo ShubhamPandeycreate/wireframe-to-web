@@ -1,0 +1,37 @@
+from typing import List, Optional, Literal
+from pydantic import BaseModel, Field
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant", "system"]
+    content: str
+
+
+class GenerateRequest(BaseModel):
+    image: Optional[str] = Field(
+        None,
+        description="Base64-encoded PNG/JPEG data URL or raw base64 string of wireframe sketch"
+    )
+    prompt: Optional[str] = Field(
+        "",
+        description="Optional textual instruction or refinement prompt"
+    )
+    history: List[ChatMessage] = Field(
+        default_factory=list,
+        description="Conversation turns for iterative refinement"
+    )
+    current_code: Optional[str] = Field(
+        None,
+        description="Current HTML code for contextual refinement"
+    )
+    engine: Optional[Literal["gemini", "ollama"]] = Field(
+        None,
+        description="Override active AI engine (gemini or ollama)"
+    )
+
+
+class EngineStatus(BaseModel):
+    gemini_available: bool
+    ollama_available: bool
+    ollama_models: List[str] = Field(default_factory=list)
+    active_engine: str

@@ -1,27 +1,27 @@
-# 🎨 Hand-Drawn Wireframe to Web Component Generator
+# Hand-Drawn Wireframe to Web Component Generator
 
 > Transform hand-drawn UI sketches and paper wireframes into responsive, production-ready HTML with Tailwind CSS in real time, featuring live code streaming, sandboxed preview, and multi-turn conversational refinement.
 
 ---
 
-## 🚀 Overview
+## Overview
 
 This project is an AI-powered UI prototyping system designed to bridge the gap between hand-drawn sketches and working frontend code. Users can sketch wireframes on a digital canvas or snap/upload photos of real paper drawings. The platform streams modern, semantic Tailwind CSS components in seconds, renders them in an isolated sandboxed iframe, and allows iterative conversational refinement.
 
-### ✨ Key Features
-- 🖌️ **Interactive Sketch Studio**: Freehand drawing pad with undo/redo, brush size/eraser, high-contrast 1024x1024 export, and quick-load UI wireframe presets.
-- 📷 **Paper Wireframe Ingestion**: Drag-and-drop photo upload or direct webcam capture for physical paper sketches.
-- ⚡ **Dual AI Engine Strategy**:
+### Key Features
+- **Interactive Sketch Studio**: Freehand drawing pad with undo/redo, brush size/eraser, high-contrast 1024x1024 export, and quick-load UI wireframe presets.
+- **Paper Wireframe Ingestion**: Drag-and-drop photo upload or direct webcam capture for physical paper sketches.
+- **Dual AI Engine Strategy**:
   - **Primary (Cloud)**: **Gemini 2.0 Flash** via Google GenAI SDK for low-latency (~1-2s) real-time streaming (~120-150 tps).
   - **Fallback (Local GPU)**: **Qwen2.5-VL** (7B/3B) running locally via **Ollama** for 100% offline resilience and zero API dependency during presentations.
-- 🌊 **Server-Sent Events (SSE) Streaming**: Real-time token streaming direct to code view and preview renderer.
-- 💻 **Live Code Editor & Sandboxed Preview**: Syntax-highlighted code viewer with instant HTML copy/download, alongside an isolated `iframe` with debounced Tailwind CSS CDN rendering.
-- 💬 **Multi-Turn Conversational Refinement**: Chat-based styling modifications ("Make it dark mode", "Change button to green", "Add a pricing card").
-- 📱 **Responsive Viewport Controls**: Instant desktop, tablet (768px), and mobile (375px) preview switches.
+- **Server-Sent Events (SSE) Streaming**: Real-time token streaming direct to code view and preview renderer.
+- **Live Code Editor & Sandboxed Preview**: Syntax-highlighted code viewer with instant HTML copy/download, alongside an isolated iframe with debounced Tailwind CSS CDN rendering.
+- **Multi-Turn Conversational Refinement**: Chat-based styling modifications ("Make it dark mode", "Change button to green", "Add a pricing card").
+- **Responsive Viewport Controls**: Instant desktop, tablet (768px), and mobile (375px) preview switches.
 
 ---
 
-## 🏛️ System Architecture
+## System Architecture
 
 ```
 +-----------------------------------------------------------------------+
@@ -67,10 +67,10 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
-wireframe-generator/
+.
 ├── backend/
 │   ├── app/
 │   │   ├── main.py               # FastAPI entry point, CORS, SSE streaming route
@@ -104,22 +104,22 @@ wireframe-generator/
 
 ---
 
-## 👥 Team & Responsibilities
+## Team & Responsibilities
 
 | Team Member | Role | Focus Areas |
 | :--- | :--- | :--- |
 | **Team Head** (Person A) | Lead & Frontend Core | Project architecture, Digital Canvas studio, high-contrast image processing, Paper sketch & webcam modal, Legend UI. |
 | **Teammate B** | Backend & AI Pipeline | FastAPI SSE streaming, Gemini 2.0 Flash integration, local Ollama Qwen2.5-VL fallback, system prompts & multi-turn memory. |
-| **Teammate C** | UI Preview & Refinement | Sandboxed `iframe` rendering with Tailwind CDN, live code editor, conversational chat bar, responsive viewports. |
+| **Teammate C** | UI Preview & Refinement | Sandboxed iframe rendering with Tailwind CDN, live code editor, conversational chat bar, responsive viewports. |
 
 ---
 
-## 🛠️ Quick Start Guide
+## Quick Start Guide
 
 ### Prerequisites
 - Python 3.10+
 - Node.js 18+ and npm
-- (Optional for offline fallback) [Ollama](https://ollama.com/) with `qwen2.5-vl:7b` installed.
+- (Optional for offline fallback) Ollama with `qwen2.5-vl:7b` installed.
 
 ### 1. Backend Setup
 ```bash
@@ -145,7 +145,7 @@ npm run dev
 
 ---
 
-## 📜 Visual Wireframe Notation Guide
+## Visual Wireframe Notation Guide
 
 | Wireframe Symbol | Semantic Translation | Generated Tailwind Component |
 | :--- | :--- | :--- |
@@ -159,5 +159,5 @@ npm run dev
 
 ---
 
-## 📄 License
+## License
 Academic / Open Source Project. Built for demonstration and research purposes.
