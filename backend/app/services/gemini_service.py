@@ -135,8 +135,9 @@ async def stream_gemini(
 
         contents.append("\n".join(instruction_parts))
 
+        model_name = getattr(settings, "GEMINI_MODEL", "gemini-3.6-flash")
         response_stream = client.models.generate_content_stream(
-            model="gemini-2.0-flash",
+            model=model_name,
             contents=contents,
         )
 
@@ -150,7 +151,7 @@ async def stream_gemini(
             import google.generativeai as legacy_genai
 
             legacy_genai.configure(api_key=api_key)
-            model = legacy_genai.GenerativeModel("gemini-2.0-flash")
+            model = legacy_genai.GenerativeModel(getattr(settings, "GEMINI_MODEL", "gemini-3.6-flash"))
 
             content_parts = []
             if image:
@@ -172,4 +173,14 @@ async def stream_gemini(
                     yield chunk.text
 
         except Exception as e_legacy:
-            yield f"<!-- AI Engine Error: {str(e_genai)} | Fallback: {str(e_legacy)} -->\n"
+            error_msg = f"Gemini API Error: {str(e_genai)}"
+            yield f"""
+            <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 font-sans">
+              <div class="max-w-md w-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-2xl text-center">
+                <div class="w-12 h-12 bg-rose-500/10 text-rose-400 rounded-xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">!</div>
+                <h3 class="text-base font-bold text-slate-100">Generation Error</h3>
+                <p class="text-xs text-rose-300 mt-2 leading-relaxed">{error_msg}</p>
+                <p class="text-[11px] text-slate-500 mt-3">Check your GEMINI_API_KEY in backend/.env</p>
+              </div>
+            </div>
+            """
