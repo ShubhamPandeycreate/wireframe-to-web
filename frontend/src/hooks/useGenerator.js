@@ -57,7 +57,8 @@ export function useGenerator() {
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
 
-      while (true) {
+      let streamCompleted = false;
+      while (!streamCompleted) {
         const { done, value } = await reader.read();
         if (done) break;
 
@@ -71,7 +72,9 @@ export function useGenerator() {
 
           const dataContent = trimmed.slice(6);
           if (dataContent === '[DONE]') {
+            streamCompleted = true;
             setIsStreaming(false);
+            reader.cancel().catch(() => {});
             break;
           }
 
