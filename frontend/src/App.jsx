@@ -82,7 +82,7 @@ export default function App() {
               }`}
             >
               <Cloud className="w-3.5 h-3.5" />
-              <span>Gemini 3.8 Flash</span>
+              <span>Gemini Flash</span>
             </button>
 
             {/* Ollama Local GPU */}

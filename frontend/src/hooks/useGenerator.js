@@ -95,7 +95,11 @@ export function useGenerator() {
       }
 
       const finalCode = sanitizeHtmlStream(accumulatedCode);
-      setCode(finalCode);
+      if (finalCode && finalCode.trim()) {
+        setCode(finalCode);
+      } else if (!error) {
+        setError('Generation completed without code output. Please verify prompt or try the other engine.');
+      }
       return finalCode;
     } catch (err) {
       if (err.name !== 'AbortError') {

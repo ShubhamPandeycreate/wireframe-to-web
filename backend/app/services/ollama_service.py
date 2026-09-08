@@ -1,11 +1,34 @@
 import base64
 import json
+import re
 from typing import AsyncGenerator, List, Optional, Tuple
 import httpx
 
 from ..config import settings
 from ..schemas.payload import ChatMessage
 from .prompts import WIREFRAME_SYSTEM_PROMPT, REFINEMENT_SYSTEM_PROMPT
+
+
+def extract_html_markup(text: str) -> str:
+    """Extract HTML code component from raw text or thinking output."""
+    if not text:
+        return ""
+    # 1. Match code fences ```html ... ``` - grab the last valid block
+    fenced = re.findall(r"```(?:html)?\s*(<[\s\S]*?>[\s\S]*?)(?:```|$)", text, re.IGNORECASE)
+    if fenced:
+        for match in reversed(fenced):
+            cleaned = match.strip()
+            if cleaned.startswith("<") and ("</" in cleaned or cleaned.endswith(">")):
+                return cleaned
+
+    # 2. Match container tag pairs: <div ... </div> or <section ... </section>
+    containers = re.findall(r"(<(?:div|section|nav|header|main|aside|footer)[\s>][\s\S]*?</(?:div|section|nav|header|main|aside|footer)>)", text, re.IGNORECASE)
+    if containers:
+        longest = max(containers, key=len)
+        if len(longest) > 40:
+            return longest.strip()
+
+    return ""
 
 
 def sanitize_base64_for_ollama(image_data: str) -> str:
@@ -68,50 +91,56 @@ async def stream_ollama(
         )
         return
 
-    # Choose model: priority is settings.OLLAMA_MODEL, then qwen2.5-vl, then moondream
+    # Choose model: priority is qwen2.5vl if pulled, then settings.OLLAMA_MODEL
     target_model = settings.OLLAMA_MODEL
-    matching_models = [m for m in models if target_model in m]
-
-    if not matching_models:
-        # Fallback to any vision-capable model currently available
-        vision_candidates = [m for m in models if any(k in m.lower() for k in ["vl", "vision", "moondream", "llava"])]
-        if vision_candidates:
-            target_model = vision_candidates[0]
-        else:
-            yield render_error_card(
-                title=f"Vision Model Missing in Ollama",
-                message=f"Model '{settings.OLLAMA_MODEL}' was not found in Ollama. For your RTX 4050 (6GB VRAM), we recommend pulling 'qwen2.5-vl:3b'.",
-                action_command="ollama pull qwen2.5-vl:3b"
-            )
-            return
-
-    ollama_url = f"{settings.OLLAMA_BASE_URL}/api/generate"
-
-    if current_code:
-        full_prompt = f"{REFINEMENT_SYSTEM_PROMPT}\n\nExisting HTML Code:\n```html\n{current_code}\n```"
-        if prompt:
-            full_prompt += f"\n\nRefinement Request: {prompt}"
+    # Check if qwen2.5vl is available (superior non-reasoning vision model)
+    qwen25_models = [m for m in models if "qwen2.5" in m.lower() and ("vl" in m.lower() or "vision" in m.lower())]
+    if qwen25_models:
+        target_model = qwen25_models[0]
     else:
-        full_prompt = WIREFRAME_SYSTEM_PROMPT
-        if prompt:
-            full_prompt += f"\n\nAdditional Instructions: {prompt}"
+        matching_models = [m for m in models if target_model in m]
+        if not matching_models:
+            vision_candidates = [m for m in models if any(k in m.lower() for k in ["vl", "vision", "moondream", "llava"])]
+            if vision_candidates:
+                target_model = vision_candidates[0]
+            else:
+                yield render_error_card(
+                    title="Vision Model Missing in Ollama",
+                    message=f"Model '{settings.OLLAMA_MODEL}' was not found in Ollama. For your RTX 4050 (6GB VRAM), we recommend pulling 'qwen2.5vl:3b'.",
+                    action_command="ollama pull qwen2.5vl:3b"
+                )
+                return
 
+    ollama_url = f"{settings.OLLAMA_BASE_URL}/api/chat"
+
+    messages = []
+    if current_code:
+        sys_prompt = f"{REFINEMENT_SYSTEM_PROMPT}\n\nExisting HTML Code:\n```html\n{current_code}\n```"
+        user_content = prompt or "Update and refine the component based on the request."
+    else:
+        sys_prompt = "You are an expert frontend developer. Convert the provided wireframe sketch into a modern, responsive Tailwind CSS HTML component. Output ONLY clean HTML markup inside a single root container. Do not output markdown fences or conversational explanations."
+        user_content = prompt or "Convert this wireframe sketch into a complete responsive Tailwind CSS component."
+
+    messages.append({"role": "system", "content": sys_prompt})
     if history:
         for msg in history:
-            full_prompt += f"\n[{msg.role.upper()}]: {msg.content}"
+            messages.append({"role": msg.role, "content": msg.content})
+
+    user_msg = {"role": "user", "content": user_content}
+    if image:
+        user_msg["images"] = [sanitize_base64_for_ollama(image)]
+    messages.append(user_msg)
 
     payload = {
         "model": target_model,
-        "prompt": full_prompt,
+        "messages": messages,
         "stream": True,
         "options": {
+            "num_ctx": 8192,
             "temperature": 0.2,
-            "top_p": 0.9,
+            "repeat_penalty": 1.2,
         }
     }
-
-    if image:
-        payload["images"] = [sanitize_base64_for_ollama(image)]
 
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
@@ -124,18 +153,38 @@ async def stream_ollama(
                     )
                     return
 
+                accumulated_tokens = []
+                accumulated_thinking = []
+
                 async for line in response.aiter_lines():
                     if not line.strip():
                         continue
                     try:
                         chunk = json.loads(line)
-                        token = chunk.get("response", "")
+                        msg = chunk.get("message", {})
+                        token = msg.get("content", "") or chunk.get("response", "")
+                        th = msg.get("thinking", "") or chunk.get("thinking", "")
+                        if th:
+                            accumulated_thinking.append(th)
                         if token:
+                            accumulated_tokens.append(token)
                             yield token
                         if chunk.get("done", False):
                             break
                     except json.JSONDecodeError:
                         continue
+
+                # If model spent its tokens in thinking without emitting content tokens
+                if not accumulated_tokens and accumulated_thinking:
+                    full_th = "".join(accumulated_thinking)
+                    extracted = extract_html_markup(full_th)
+                    if extracted:
+                        yield extracted
+                    else:
+                        yield render_error_card(
+                            title="No Component Generated",
+                            message="The local vision model processed the wireframe but did not output HTML. For best local performance on RTX 4050, 'qwen2.5vl:3b' is recommended."
+                        )
     except Exception as e:
         yield render_error_card(
             title="Ollama Stream Failed",

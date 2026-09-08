@@ -105,7 +105,11 @@ async def stream_gemini(
         from google import genai
         from google.genai import types
 
-        client = genai.Client(api_key=api_key)
+        http_options = types.HttpOptions(
+            timeout=15000,
+            retry_options=types.HttpRetryOptions(attempts=1)
+        )
+        client = genai.Client(api_key=api_key, http_options=http_options)
         contents = []
 
         if image:
@@ -135,52 +139,53 @@ async def stream_gemini(
 
         contents.append("\n".join(instruction_parts))
 
-        model_name = getattr(settings, "GEMINI_MODEL", "gemini-3.6-flash")
-        response_stream = client.models.generate_content_stream(
-            model=model_name,
-            contents=contents,
+        # Model priority list: configured model first, then stable flash fallbacks
+        primary_model = getattr(settings, "GEMINI_MODEL", "gemini-3.5-flash") or "gemini-3.5-flash"
+        raw_candidates = [primary_model, "gemini-3.5-flash", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.6-flash"]
+        candidate_models = []
+        for m in raw_candidates:
+            if m not in candidate_models:
+                candidate_models.append(m)
+
+        gen_config = types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_level="low")
         )
 
-        for chunk in response_stream:
-            if chunk.text:
-                yield chunk.text
+        last_error = None
+        for model_name in candidate_models:
+            try:
+                response_stream = await client.aio.models.generate_content_stream(
+                    model=model_name,
+                    contents=contents,
+                    config=gen_config,
+                )
+                async for chunk in response_stream:
+                    if chunk.text:
+                        yield chunk.text
+                return
+            except Exception as e_stream:
+                last_error = e_stream
+                continue
 
+        # If all candidates failed, render styled error card
+        error_msg = f"Gemini API Error: {str(last_error)}"
+        yield f"""
+        <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 font-sans">
+          <div class="max-w-md w-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 bg-rose-500/10 text-rose-400 rounded-xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">!</div>
+            <h3 class="text-base font-bold text-slate-100">Generation Error</h3>
+            <p class="text-xs text-rose-300 mt-2 leading-relaxed">{error_msg}</p>
+            <p class="text-[11px] text-slate-500 mt-3">Check your GEMINI_API_KEY in backend/.env</p>
+          </div>
+        </div>
+        """
     except Exception as e_genai:
-        # Fallback to google.generativeai if new SDK fails or is differently structured
-        try:
-            import google.generativeai as legacy_genai
-
-            legacy_genai.configure(api_key=api_key)
-            model = legacy_genai.GenerativeModel(getattr(settings, "GEMINI_MODEL", "gemini-3.6-flash"))
-
-            content_parts = []
-            if image:
-                image_bytes, _ = decode_base64_image(image)
-                pil_img = Image.open(io.BytesIO(image_bytes))
-                content_parts.append(pil_img)
-
-            text_prompt = WIREFRAME_SYSTEM_PROMPT if not current_code else REFINEMENT_SYSTEM_PROMPT
-            if current_code:
-                text_prompt += f"\nExisting Code:\n{current_code}\n"
-            if prompt:
-                text_prompt += f"\nRequest: {prompt}\n"
-
-            content_parts.append(text_prompt)
-
-            response = model.generate_content(content_parts, stream=True)
-            for chunk in response:
-                if chunk.text:
-                    yield chunk.text
-
-        except Exception as e_legacy:
-            error_msg = f"Gemini API Error: {str(e_genai)}"
-            yield f"""
-            <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 font-sans">
-              <div class="max-w-md w-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-2xl text-center">
-                <div class="w-12 h-12 bg-rose-500/10 text-rose-400 rounded-xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">!</div>
-                <h3 class="text-base font-bold text-slate-100">Generation Error</h3>
-                <p class="text-xs text-rose-300 mt-2 leading-relaxed">{error_msg}</p>
-                <p class="text-[11px] text-slate-500 mt-3">Check your GEMINI_API_KEY in backend/.env</p>
-              </div>
-            </div>
-            """
+        yield f"""
+        <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 font-sans">
+          <div class="max-w-md w-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-2xl text-center">
+            <div class="w-12 h-12 bg-rose-500/10 text-rose-400 rounded-xl flex items-center justify-center mx-auto mb-4 text-xl font-bold">!</div>
+            <h3 class="text-base font-bold text-slate-100">Initialization Error</h3>
+            <p class="text-xs text-rose-300 mt-2 leading-relaxed">{str(e_genai)}</p>
+          </div>
+        </div>
+        """

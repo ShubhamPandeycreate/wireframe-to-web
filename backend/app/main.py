@@ -49,6 +49,9 @@ async def get_engine_status():
 
 async def sse_token_generator(payload: GenerateRequest):
     """Wrap raw token stream in Server-Sent Events (SSE) data format."""
+    # Instantly flush HTTP 200 response headers so client does not timeout during model reasoning
+    yield ": ping\n\n"
+
     engine = payload.engine or settings.DEFAULT_ENGINE
 
     # Select generator
