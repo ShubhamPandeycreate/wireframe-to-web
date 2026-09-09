@@ -1,12 +1,22 @@
+import io
 import json
+import logging
+
 from fastapi import FastAPI, HTTPException
+from PIL import Image, UnidentifiedImageError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from .config import settings
 from .schemas.payload import GenerateRequest, EngineStatus
-from .services.gemini_service import stream_gemini, has_gemini_key
+from .services.gemini_service import stream_gemini, has_gemini_key, decode_base64_image
 from .services.ollama_service import stream_ollama, check_ollama_status
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)-8s %(name)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Wireframe to Web Generator API",
@@ -92,6 +102,20 @@ async def generate_component(payload: GenerateRequest):
             status_code=400,
             detail="At least an image, prompt, or existing code must be provided."
         )
+
+    # Validate here rather than inside the generator: once StreamingResponse has
+    # begun, the status code is already sent and a failure can only surface as a
+    # truncated stream.
+    if payload.image:
+        try:
+            image_bytes, _ = decode_base64_image(payload.image)
+            Image.open(io.BytesIO(image_bytes)).verify()
+        except (ValueError, UnidentifiedImageError, OSError) as exc:
+            logger.warning("Rejected malformed image payload: %s", exc)
+            raise HTTPException(
+                status_code=400,
+                detail="The uploaded image could not be decoded as a valid PNG or JPEG."
+            )
 
     return StreamingResponse(
         sse_token_generator(payload),

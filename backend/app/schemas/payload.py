@@ -1,6 +1,10 @@
 from typing import List, Optional, Literal
 from pydantic import BaseModel, Field
 
+# A 1024x1024 PNG sketch base64-encodes to roughly 1 MB; 8 MB leaves ample room
+# for photo uploads while keeping a single request from exhausting memory.
+MAX_IMAGE_CHARS = 8 * 1024 * 1024
+
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant", "system"]
@@ -10,6 +14,7 @@ class ChatMessage(BaseModel):
 class GenerateRequest(BaseModel):
     image: Optional[str] = Field(
         None,
+        max_length=MAX_IMAGE_CHARS,
         description="Base64-encoded PNG/JPEG data URL or raw base64 string of wireframe sketch"
     )
     prompt: Optional[str] = Field(

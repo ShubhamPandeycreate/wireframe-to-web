@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Upload, Camera, RefreshCw, CheckCircle2, Image as ImageIcon } from 'lucide-react';
+import { downscaleDataUrl } from '../lib/image';
 
 export default function UploadModal({ isOpen, onClose, onSelectImage }) {
   const [activeTab, setActiveTab] = useState('upload'); // 'upload' | 'camera'
@@ -59,7 +60,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     const dataUrl = canvas.toDataURL('image/png');
-    setPreviewImage(dataUrl);
+    downscaleDataUrl(dataUrl).then(setPreviewImage);
     stopCamera();
   };
 
@@ -69,7 +70,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      setPreviewImage(event.target.result);
+      downscaleDataUrl(event.target.result).then(setPreviewImage);
     };
     reader.readAsDataURL(file);
   };
@@ -81,7 +82,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      setPreviewImage(event.target.result);
+      downscaleDataUrl(event.target.result).then(setPreviewImage);
     };
     reader.readAsDataURL(file);
   };

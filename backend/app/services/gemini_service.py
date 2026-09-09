@@ -49,7 +49,7 @@ def decode_base64_image(image_data: str) -> tuple[bytes, str]:
     else:
         base64_str = image_data
 
-    image_bytes = base64.b64decode(base64_str)
+    image_bytes = base64.b64decode(base64_str, validate=True)
     return image_bytes, mime_type
 
 
@@ -214,6 +214,7 @@ async def stream_gemini(
         </div>
         """
     except Exception as e_genai:
+        logger.exception("Gemini client initialisation failed")
         yield f"""
         <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 font-sans">
           <div class="max-w-md w-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-2xl text-center">

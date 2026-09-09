@@ -1,5 +1,6 @@
 import base64
 import json
+import logging
 import re
 from typing import AsyncGenerator, List, Optional, Tuple
 import httpx
@@ -7,6 +8,8 @@ import httpx
 from ..config import settings
 from ..schemas.payload import ChatMessage
 from .prompts import WIREFRAME_SYSTEM_PROMPT, REFINEMENT_SYSTEM_PROMPT
+
+logger = logging.getLogger(__name__)
 
 
 def extract_html_markup(text: str) -> str:
@@ -48,7 +51,7 @@ async def check_ollama_status() -> Tuple[bool, List[str]]:
                 models = [m.get("name", "") for m in data.get("models", [])]
                 return True, models
     except Exception:
-        pass
+        logger.debug("Ollama status check failed", exc_info=True)
     return False, []
 
 
@@ -147,6 +150,11 @@ async def stream_ollama(
             async with client.stream("POST", ollama_url, json=payload) as response:
                 if response.status_code != 200:
                     err_text = await response.aread()
+                    logger.error(
+                        "Ollama returned HTTP %s (model=%s): %s",
+                        response.status_code, target_model,
+                        err_text.decode("utf-8", errors="ignore")[:500],
+                    )
                     yield render_error_card(
                         title=f"Ollama Returned HTTP {response.status_code}",
                         message=f"Error from Ollama: {err_text.decode('utf-8', errors='ignore')}"
@@ -186,6 +194,7 @@ async def stream_ollama(
                             message="The local vision model processed the wireframe but did not output HTML. For best local performance on RTX 4050, 'qwen2.5vl:3b' is recommended."
                         )
     except Exception as e:
+        logger.exception("Ollama stream failed (model=%s)", target_model)
         yield render_error_card(
             title="Ollama Stream Failed",
             message=str(e),
