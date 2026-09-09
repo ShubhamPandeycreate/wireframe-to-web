@@ -7,6 +7,10 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
     GEMINI_FALLBACK_MODEL: str = "gemini-3.5-flash"
+    # Per-attempt deadline for a Gemini call, in milliseconds. A multimodal
+    # generation routinely runs tens of seconds; the API also refuses anything
+    # under 10000 outright.
+    GEMINI_TIMEOUT_MS: int = 60000
     DEFAULT_ENGINE: str = "gemini"  # "gemini" or "ollama"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen3-vl:2b"

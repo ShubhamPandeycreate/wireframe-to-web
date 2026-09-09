@@ -15,16 +15,25 @@ logger = logging.getLogger(__name__)
 def is_model_availability_error(exc: Exception) -> bool:
     """True when the failure is about *this model* rather than the request.
 
-    Only those are worth retrying against another model. Authentication and
-    quota failures repeat identically on every candidate.
+    Only those are worth retrying against another model:
+      404             - the model id does not exist
+      429             - rate limited; free-tier quotas are per-model
+      500/502/503/504 - the model is overloaded or timed out server-side
+      client timeouts - the model did not respond in time
+    A malformed request (400) or a bad key (401/403) fails identically on every
+    candidate, so those stop the loop.
     """
     code = getattr(exc, "code", None)
-    if code in (400, 404):
+    if code in (404, 429, 500, 502, 503, 504):
         return True
     if code is not None:
         return False
+    # httpx timeouts carry no code and stringify to "", so match on the class.
+    if "timeout" in type(exc).__name__.lower():
+        return True
     text = str(exc).upper()
-    return "NOT_FOUND" in text or "IS NOT FOUND" in text
+    return any(k in text for k in ("NOT_FOUND", "UNAVAILABLE", "RESOURCE_EXHAUSTED",
+                                   "DEADLINE_EXCEEDED"))
 
 
 def has_gemini_key() -> bool:
@@ -134,7 +143,7 @@ async def stream_gemini(
         from google.genai import types
 
         http_options = types.HttpOptions(
-            timeout=8000,
+            timeout=settings.GEMINI_TIMEOUT_MS,
             retry_options=types.HttpRetryOptions(attempts=1)
         )
         client = genai.Client(api_key=api_key, http_options=http_options)
@@ -180,6 +189,10 @@ async def stream_gemini(
 
         first_error = None
         for model_name in candidate_models:
+            # Tokens already sent cannot be recalled, so a mid-stream failure
+            # rules out retrying: a second model would restart the component
+            # and the client would splice two different documents together.
+            sent_any = False
             try:
                 response_stream = await client.aio.models.generate_content_stream(
                     model=model_name,
@@ -188,21 +201,26 @@ async def stream_gemini(
                 )
                 async for chunk in response_stream:
                     if chunk.text:
+                        sent_any = True
                         yield chunk.text
                 return
             except Exception as e_stream:
-                logger.exception("Gemini stream failed (model=%s)", model_name)
+                logger.exception(
+                    "Gemini stream failed (model=%s, mid_stream=%s)", model_name, sent_any
+                )
                 if first_error is None:
                     first_error = (model_name, e_stream)
-                if not is_model_availability_error(e_stream):
-                    # Bad key, exhausted quota, malformed request: trying a
-                    # different model cannot help, so stop here.
+                if sent_any or not is_model_availability_error(e_stream):
+                    # Mid-stream, or a failure another model would repeat
+                    # (bad key, malformed request): stop here.
                     break
 
         # If no candidate produced output, render styled error card. Report the
         # first failure -- the later ones are consequences of it.
-        failed_model, failure = first_error if first_error else ("unknown", "no response")
-        error_msg = f"Gemini API Error ({failed_model}): {failure}"
+        failed_model, failure = first_error if first_error else ("unknown", None)
+        # httpx timeout exceptions stringify to "", so name the class too.
+        detail = f"{type(failure).__name__}: {failure}".rstrip(": ") if failure else "no response"
+        error_msg = f"Gemini API Error ({failed_model}): {detail}"
         yield f"""
         <div class="min-h-screen bg-slate-950 flex items-center justify-center p-6 font-sans">
           <div class="max-w-md w-full bg-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-2xl text-center">
