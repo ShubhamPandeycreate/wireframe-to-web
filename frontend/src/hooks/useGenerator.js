@@ -37,6 +37,10 @@ export function useGenerator() {
     setCode('');
 
     let accumulatedCode = '';
+    // Tracked locally, not in state: `error` read from this closure would be
+    // frozen at its initial value (the callback has an empty dependency list),
+    // and a setError() a few lines above is not visible here in any case.
+    let sawError = false;
 
     try {
       const response = await fetch('/api/generate', {
@@ -81,6 +85,7 @@ export function useGenerator() {
           try {
             const parsed = JSON.parse(dataContent);
             if (parsed.error) {
+              sawError = true;
               setError(parsed.error);
             } else if (parsed.token) {
               accumulatedCode += parsed.token;
@@ -97,7 +102,7 @@ export function useGenerator() {
       const finalCode = sanitizeHtmlStream(accumulatedCode);
       if (finalCode && finalCode.trim()) {
         setCode(finalCode);
-      } else if (!error) {
+      } else if (!sawError) {
         setError('Generation completed without code output. Please verify prompt or try the other engine.');
       }
       return finalCode;

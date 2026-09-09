@@ -12,6 +12,9 @@ import {
   BookOpen
 } from 'lucide-react';
 
+// Depth of the undo stack. Each level holds a full-resolution PNG snapshot.
+const MAX_HISTORY = 20;
+
 export default function Canvas({ 
   onGenerate, 
   isGenerating, 
@@ -48,11 +51,14 @@ export default function Canvas({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const dataUrl = canvas.toDataURL('image/png');
-    setHistory((prev) => {
-      const newHist = prev.slice(0, historyStep + 1);
-      return [...newHist, dataUrl];
-    });
-    setHistoryStep((prev) => prev + 1);
+    // Each entry is a full 1024x1024 PNG data URL, pushed once per stroke, so
+    // the stack has to be bounded or a long session eats hundreds of MB.
+    setHistory((prev) =>
+      [...prev.slice(0, historyStep + 1), dataUrl].slice(-MAX_HISTORY)
+    );
+    // Clamped the same way the array is trimmed, so the pointer cannot drift
+    // past the end once the stack is full.
+    setHistoryStep((prev) => Math.min(prev + 1, MAX_HISTORY - 1));
   }, [historyStep]);
 
   const undo = () => {
