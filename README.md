@@ -121,6 +121,20 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 - Node.js 18+ and npm
 - (Optional for offline fallback) Ollama with a vision model installed, e.g. `ollama pull qwen3-vl:2b`.
 
+### Windows: one-click start
+
+Double-click **`start.bat`** in the project root. On first run it creates the
+backend virtualenv, installs both sets of dependencies and copies
+`backend/.env.example` to `backend/.env`; on every run it launches the API and
+the dev server in their own windows and opens the browser.
+
+Without a `GEMINI_API_KEY` in `backend/.env` the app runs in **demo mode** and
+returns the same canned component for every sketch, with a "Demo Mode" badge in
+the header. Get a free key at https://aistudio.google.com/apikey.
+
+The manual steps below are the same thing by hand, and are what to use on
+macOS/Linux.
+
 ### 1. Backend Setup
 ```bash
 cd backend
