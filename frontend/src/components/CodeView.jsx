@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, Check, Download, Code as CodeIcon } from 'lucide-react';
+import { buildExportDocument } from '../lib/htmlDocument';
 
 export default function CodeView({ code }) {
   const [copied, setCopied] = useState(false);
@@ -13,20 +14,7 @@ export default function CodeView({ code }) {
 
   const handleDownload = () => {
     if (!code) return;
-    const fullHtml = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Exported Component</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
-</head>
-<body class="bg-slate-50">
-${code}
-</body>
-</html>`;
+    const fullHtml = buildExportDocument(code);
     const blob = new Blob([fullHtml], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

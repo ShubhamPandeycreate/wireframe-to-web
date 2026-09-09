@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Monitor, Tablet, Smartphone, ExternalLink, RefreshCw } from 'lucide-react';
+import { buildPreviewDocument, buildExportDocument, openHtmlInNewTab } from '../lib/htmlDocument';
 
 export default function Preview({ code, isStreaming }) {
   const [viewport, setViewport] = useState('desktop'); // 'desktop' | 'tablet' | 'mobile'
@@ -16,36 +17,7 @@ export default function Preview({ code, isStreaming }) {
       const iframe = iframeRef.current;
       if (!iframe) return;
 
-      const htmlContent = `
-        <!DOCTYPE html>
-        <html lang="en">
-          <head>
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-            <script src="https://cdn.tailwindcss.com"></script>
-            <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-            <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-            <style>
-              body {
-                font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-                margin: 0;
-                padding: 0;
-                background-color: transparent;
-              }
-              /* Custom scrollbars */
-              ::-webkit-scrollbar { width: 6px; height: 6px; }
-              ::-webkit-scrollbar-track { background: transparent; }
-              ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 4px; }
-            </style>
-          </head>
-          <body>
-            ${code || '<div class="flex items-center justify-center min-h-screen text-slate-400 font-medium">No component generated yet</div>'}
-          </body>
-        </html>
-      `;
-
-      iframe.srcdoc = htmlContent;
+      iframe.srcdoc = buildPreviewDocument(code);
     };
 
     // If streaming, debounce slightly (120ms); if finished or static, update immediately
@@ -61,22 +33,7 @@ export default function Preview({ code, isStreaming }) {
 
   const openInNewTab = () => {
     if (!code) return;
-    const newWindow = window.open();
-    if (newWindow) {
-      newWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>Generated Component Preview</title>
-            <script src="https://cdn.tailwindcss.com"></script>
-            <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-            <style>body { font-family: 'Plus Jakarta Sans', sans-serif; margin: 0; padding: 0; }</style>
-          </head>
-          <body>${code}</body>
-        </html>
-      `);
-      newWindow.document.close();
-    }
+    openHtmlInNewTab(buildExportDocument(code));
   };
 
   const getViewportWidth = () => {
@@ -164,7 +121,7 @@ export default function Preview({ code, isStreaming }) {
             <iframe
               ref={iframeRef}
               title="Live Preview Sandbox"
-              sandbox="allow-scripts allow-same-origin"
+              sandbox="allow-scripts"
               className="w-full h-full border-none bg-white"
             />
           </div>
