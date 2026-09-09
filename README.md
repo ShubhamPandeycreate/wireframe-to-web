@@ -12,8 +12,8 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 - **Interactive Sketch Studio**: Freehand drawing pad with undo/redo, brush size/eraser, high-contrast 1024x1024 export, and quick-load UI wireframe presets.
 - **Paper Wireframe Ingestion**: Drag-and-drop photo upload or direct webcam capture for physical paper sketches.
 - **Dual AI Engine Strategy**:
-  - **Primary (Cloud)**: **Gemini 2.0 Flash** via Google GenAI SDK for low-latency (~1-2s) real-time streaming (~120-150 tps).
-  - **Fallback (Local GPU)**: **Qwen2.5-VL** (7B/3B) running locally via **Ollama** for 100% offline resilience and zero API dependency during presentations.
+  - **Primary (Cloud)**: **Gemini 3.8 Flash** via Google GenAI SDK for low-latency (~1-2s) real-time streaming, falling back to `gemini-3.5-flash`.
+  - **Fallback (Local GPU)**: **Qwen3-VL** (`qwen3-vl:2b` by default; any pulled `*-vl` model is used if that one is absent) running locally via **Ollama** for 100% offline resilience and zero API dependency during presentations.
 - **Server-Sent Events (SSE) Streaming**: Real-time token streaming direct to code view and preview renderer.
 - **Live Code Editor & Sandboxed Preview**: Syntax-highlighted code viewer with instant HTML copy/download, alongside an isolated iframe with debounced Tailwind CSS CDN rendering.
 - **Multi-Turn Conversational Refinement**: Chat-based styling modifications ("Make it dark mode", "Change button to green", "Add a pricing card").
@@ -45,8 +45,8 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 |  1. Ingests base64 image and chat context                             |
 |  2. Injects Wireframe Semantic Rules into System Prompt               |
 |  3. Dispatches request to active engine:                              |
-|       - Primary: Gemini 2.0 Flash (Streaming API)                     |
-|       - Fallback: Local Ollama (Qwen2.5-VL via localhost:11434)       |
+|       - Primary: Gemini 3.8 Flash (Streaming API)                     |
+|       - Fallback: Local Ollama (Qwen3-VL via localhost:11434)         |
 +-----------------------------------+-----------------------------------+
                                     |
                                     | SSE Token Stream (Raw HTML + Tailwind)
@@ -76,7 +76,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 │   │   ├── main.py               # FastAPI entry point, CORS, SSE streaming route
 │   │   ├── config.py             # Environment variables, engine toggle (gemini / ollama)
 │   │   ├── services/
-│   │   │   ├── gemini_service.py # Gemini 2.0 Flash multimodal streaming handler
+│   │   │   ├── gemini_service.py # Gemini Flash multimodal streaming handler   
 │   │   │   ├── ollama_service.py # Local Ollama client (backup engine)
 │   │   │   └── prompts.py        # System prompts and wireframe translation rules
 │   │   └── schemas/
@@ -109,7 +109,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 | Team Member | Role | Focus Areas |
 | :--- | :--- | :--- |
 | **Team Head** (Person A) | Lead & Frontend Core | Project architecture, Digital Canvas studio, high-contrast image processing, Paper sketch & webcam modal, Legend UI. |
-| **Teammate B** | Backend & AI Pipeline | FastAPI SSE streaming, Gemini 2.0 Flash integration, local Ollama Qwen2.5-VL fallback, system prompts & multi-turn memory. |
+| **Teammate B** | Backend & AI Pipeline | FastAPI SSE streaming, Gemini Flash integration, local Ollama vision-model fallback, system prompts & multi-turn memory. |
 | **Teammate C** | UI Preview & Refinement | Sandboxed iframe rendering with Tailwind CDN, live code editor, conversational chat bar, responsive viewports. |
 
 ---
@@ -119,7 +119,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 ### Prerequisites
 - Python 3.10+
 - Node.js 18+ and npm
-- (Optional for offline fallback) Ollama with `qwen2.5-vl:7b` installed.
+- (Optional for offline fallback) Ollama with a vision model installed, e.g. `ollama pull qwen3-vl:2b`.
 
 ### 1. Backend Setup
 ```bash
