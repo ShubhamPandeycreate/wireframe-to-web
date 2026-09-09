@@ -9,7 +9,8 @@ import {
   Grid, 
   Layers,
   Upload,
-  BookOpen
+  BookOpen,
+  Square
 } from 'lucide-react';
 
 // Depth of the undo stack. Each level holds a full-resolution PNG snapshot.
@@ -17,7 +18,9 @@ const MAX_HISTORY = 20;
 
 export default function Canvas({ 
   onGenerate, 
+  onStop,
   isGenerating, 
+  canGenerate = true,
   onOpenUpload, 
   onOpenLegend 
 }) {
@@ -362,15 +365,27 @@ export default function Canvas({
             <span>Upload/Cam</span>
           </button>
 
-          {/* Generate Button */}
-          <button
-            onClick={handleGenerateClick}
-            disabled={isGenerating}
-            className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-indigo-500/20 disabled:opacity-50 flex items-center gap-2 transition"
-          >
-            <Sparkles className={`w-4 h-4 ${isGenerating ? 'animate-spin' : ''}`} />
-            <span>{isGenerating ? 'Generating...' : 'Generate Code'}</span>
-          </button>
+          {/* Generate / Stop Button */}
+          {isGenerating ? (
+            <button
+              onClick={onStop}
+              className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-lg shadow-md flex items-center gap-2 transition"
+              title="Stop generating and keep what has streamed in so far"
+            >
+              <Square className="w-3.5 h-3.5 fill-current" />
+              <span>Stop</span>
+            </button>
+          ) : (
+            <button
+              onClick={handleGenerateClick}
+              disabled={!canGenerate}
+              className="px-4 py-2 bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white text-xs font-bold rounded-lg shadow-md hover:shadow-indigo-500/20 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 transition"
+              title={canGenerate ? 'Generate a component from this sketch' : 'The selected engine is unavailable'}
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>Generate Code</span>
+            </button>
+          )}
         </div>
       </div>
 

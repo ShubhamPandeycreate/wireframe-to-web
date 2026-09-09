@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Sparkles, 
-  Cpu, 
   Cloud, 
   Eye, 
   Code, 
   AlertCircle, 
-  CheckCircle,
-  ExternalLink,
   Laptop
 } from 'lucide-react';
 
@@ -36,13 +33,52 @@ export default function App() {
     stopGeneration,
   } = useGenerator();
 
-  // Poll engine status once on mount
+  // Refresh engine status on mount and whenever the engine changes, so
+  // starting Ollama mid-session is picked up without a page reload.
   useEffect(() => {
+    let cancelled = false;
     fetch('/api/status')
       .then((res) => res.json())
-      .then((data) => setEngineStatus(data))
+      .then((data) => {
+        if (!cancelled) setEngineStatus(data);
+      })
       .catch((err) => console.error('Failed to fetch backend status:', err));
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEngine]);
+
+  // Whether generation can proceed at all. `null` means status is not known
+  // yet - treat that as usable rather than blocking the user behind a request
+  // that may simply be slow. Gemini is always usable because a missing key
+  // degrades to the built-in demo component rather than failing; Ollama has no
+  // such fallback.
+  const engineAvailable = (engine) => {
+    if (!engineStatus) return true;
+    return engine === 'ollama' ? engineStatus.ollama_available : true;
+  };
+
+  // Amber distinguishes "works, but not really generating" from "ready".
+  const statusDotClass = (engine) => {
+    if (!engineStatus) return 'bg-slate-600';
+    if (engine === 'ollama') {
+      return engineStatus.ollama_available ? 'bg-emerald-400' : 'bg-rose-500';
+    }
+    if (engineStatus.gemini_available) return 'bg-emerald-400';
+    return engineStatus.demo_mode ? 'bg-amber-400' : 'bg-rose-500';
+  };
+
+  const engineTitle = (engine) => {
+    if (!engineStatus) return 'Checking availability...';
+    if (engine === 'ollama') {
+      return engineStatus.ollama_available
+        ? `Ollama running. Models: ${engineStatus.ollama_models.join(', ') || 'none pulled'}`
+        : 'Ollama is not reachable on port 11434. Run: ollama serve';
+    }
+    return engineStatus.gemini_available
+      ? 'Gemini API key configured'
+      : 'No GEMINI_API_KEY set - generation will serve the built-in demo component';
+  };
 
   const handleGenerateFromImage = (base64Image) => {
     generateFromSketch(base64Image);
@@ -63,6 +99,14 @@ export default function App() {
               <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
                 v1.0
               </span>
+              {engineStatus?.demo_mode && (
+                <span
+                  className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20"
+                  title="No GEMINI_API_KEY in backend/.env - generation returns a canned demo component, not model output"
+                >
+                  Demo Mode
+                </span>
+              )}
             </h1>
             <p className="text-[10px] text-slate-400">Sketch-to-Tailwind Component Generator</p>
           </div>
@@ -75,12 +119,14 @@ export default function App() {
             {/* Gemini */}
             <button
               onClick={() => setSelectedEngine('gemini')}
-              className={`px-3 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition ${
+              title={engineTitle('gemini')}
+              className={`px-3 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
                 selectedEngine === 'gemini'
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass('gemini')}`} />
               <Cloud className="w-3.5 h-3.5" />
               <span>Gemini Flash</span>
             </button>
@@ -88,12 +134,15 @@ export default function App() {
             {/* Ollama Local GPU */}
             <button
               onClick={() => setSelectedEngine('ollama')}
-              className={`px-3 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition ${
+              disabled={!engineAvailable('ollama') && selectedEngine !== 'ollama'}
+              title={engineTitle('ollama')}
+              className={`px-3 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed ${
                 selectedEngine === 'ollama'
                   ? 'bg-indigo-600 text-white shadow-sm'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
             >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass('ollama')}`} />
               <Laptop className="w-3.5 h-3.5 text-emerald-400" />
               <span>Local Ollama (RTX GPU)</span>
             </button>
@@ -117,7 +166,9 @@ export default function App() {
         <div className="w-1/2 h-full flex flex-col">
           <Canvas
             onGenerate={handleGenerateFromImage}
+            onStop={stopGeneration}
             isGenerating={isStreaming}
+            canGenerate={engineAvailable(selectedEngine)}
             onOpenUpload={() => setIsUploadOpen(true)}
             onOpenLegend={() => setIsLegendOpen(true)}
           />

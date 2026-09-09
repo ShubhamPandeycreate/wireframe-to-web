@@ -5,7 +5,7 @@ from fastapi.responses import StreamingResponse
 
 from .config import settings
 from .schemas.payload import GenerateRequest, EngineStatus
-from .services.gemini_service import stream_gemini
+from .services.gemini_service import stream_gemini, has_gemini_key
 from .services.ollama_service import stream_ollama, check_ollama_status
 
 app = FastAPI(
@@ -36,14 +36,15 @@ async def root():
 @app.get("/api/status", response_model=EngineStatus)
 async def get_engine_status():
     """Returns availability of Gemini API and local Ollama instance."""
-    gemini_ok = bool(settings.GEMINI_API_KEY and len(settings.GEMINI_API_KEY) > 5)
+    gemini_ok = has_gemini_key()
     ollama_ok, models = await check_ollama_status()
 
     return EngineStatus(
         gemini_available=gemini_ok,
         ollama_available=ollama_ok,
         ollama_models=models,
-        active_engine=settings.DEFAULT_ENGINE
+        active_engine=settings.DEFAULT_ENGINE,
+        demo_mode=not gemini_ok,
     )
 
 

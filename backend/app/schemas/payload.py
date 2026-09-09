@@ -35,3 +35,7 @@ class EngineStatus(BaseModel):
     ollama_available: bool
     ollama_models: List[str] = Field(default_factory=list)
     active_engine: str
+    demo_mode: bool = Field(
+        False,
+        description="True when no Gemini key is set and the canned demo component is served"
+    )
