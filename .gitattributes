@@ -1,0 +1,16 @@
+# Normalise text files to LF in the repository, checked out native on Windows.
+* text=auto
+
+# Binaries must never be line-ending converted; doing so corrupts them.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+
+# Batch files must keep CRLF or cmd.exe can mis-parse them.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Shell scripts must keep LF even when checked out on Windows.
+*.sh text eol=lf
