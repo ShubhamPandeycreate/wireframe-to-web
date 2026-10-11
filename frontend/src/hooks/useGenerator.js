@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
+import { sanitizeHtmlStream } from '../lib/sanitizeHtml';
 
 export function useGenerator() {
   const [code, setCode] = useState('');
@@ -8,18 +9,6 @@ export function useGenerator() {
   const [selectedEngine, setSelectedEngine] = useState('gemini'); // 'gemini' | 'ollama'
   
   const abortControllerRef = useRef(null);
-
-  /**
-   * Helper to clean LLM markdown fences on the fly
-   */
-  const sanitizeHtmlStream = (rawText) => {
-    let cleaned = rawText;
-    // Remove leading ```html or ```
-    cleaned = cleaned.replace(/^```(?:html)?\s*\n?/i, '');
-    // Remove trailing ```
-    cleaned = cleaned.replace(/```\s*$/i, '');
-    return cleaned;
-  };
 
   /**
    * Core SSE Streaming Handler
