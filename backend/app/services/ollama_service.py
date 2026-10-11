@@ -94,25 +94,31 @@ async def stream_ollama(
         )
         return
 
-    # Choose model: priority is qwen2.5vl if pulled, then settings.OLLAMA_MODEL
+    # Configured model first; the qwen2.5-VL preference below is the fallback
+    # for when it is not pulled, not an override of an explicit setting.
     target_model = settings.OLLAMA_MODEL
-    # Check if qwen2.5vl is available (superior non-reasoning vision model)
-    qwen25_models = [m for m in models if "qwen2.5" in m.lower() and ("vl" in m.lower() or "vision" in m.lower())]
-    if qwen25_models:
-        target_model = qwen25_models[0]
-    else:
-        matching_models = [m for m in models if target_model in m]
-        if not matching_models:
-            vision_candidates = [m for m in models if any(k in m.lower() for k in ["vl", "vision", "moondream", "llava"])]
-            if vision_candidates:
-                target_model = vision_candidates[0]
-            else:
-                yield render_error_card(
-                    title="Vision Model Missing in Ollama",
-                    message=f"Model '{settings.OLLAMA_MODEL}' was not found in Ollama. For your RTX 4050 (6GB VRAM), we recommend pulling 'qwen2.5vl:3b'.",
-                    action_command="ollama pull qwen2.5vl:3b"
-                )
-                return
+    if not any(target_model in m for m in models):
+        # qwen2.5-VL is the best non-reasoning vision model to fall back to.
+        qwen25_models = [
+            m for m in models
+            if "qwen2.5" in m.lower() and ("vl" in m.lower() or "vision" in m.lower())
+        ]
+        vision_candidates = qwen25_models or [
+            m for m in models
+            if any(k in m.lower() for k in ["vl", "vision", "moondream", "llava"])
+        ]
+        if not vision_candidates:
+            yield render_error_card(
+                title="Vision Model Missing in Ollama",
+                message=f"Model '{settings.OLLAMA_MODEL}' was not found in Ollama. For your RTX 4050 (6GB VRAM), we recommend pulling 'qwen2.5vl:3b'.",
+                action_command="ollama pull qwen2.5vl:3b"
+            )
+            return
+        target_model = vision_candidates[0]
+        logger.info(
+            "Configured model %s is not pulled; using %s",
+            settings.OLLAMA_MODEL, target_model,
+        )
 
     ollama_url = f"{settings.OLLAMA_BASE_URL}/api/chat"
 
