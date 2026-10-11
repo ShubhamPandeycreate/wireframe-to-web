@@ -31,6 +31,7 @@ export default function Canvas({
   const [showGrid, setShowGrid] = useState(true);
   const [history, setHistory] = useState([]);
   const [historyStep, setHistoryStep] = useState(-1);
+  const restoreTokenRef = useRef(0);
 
   // Initialize canvas
   useEffect(() => {
@@ -85,7 +86,11 @@ export default function Canvas({
     if (!canvas || !dataUrl) return;
     const ctx = canvas.getContext('2d');
     const img = new Image();
+    // Decoding is async, so two fast undo clicks can finish out of order and
+    // leave the canvas a step behind. Only the newest restore may paint.
+    const token = ++restoreTokenRef.current;
     img.onload = () => {
+      if (token !== restoreTokenRef.current) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0);
     };
