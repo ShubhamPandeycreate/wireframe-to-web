@@ -49,3 +49,8 @@ Thumbs.db
 # Logs
 logs/
 *.log
+
+# Evaluation dataset: generated, seeded and reproducible with
+#   python -m eval.generate_dataset
+# so the images are not stored. The results and the model outputs are.
+backend/eval/dataset/

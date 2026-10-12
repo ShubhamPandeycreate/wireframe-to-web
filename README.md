@@ -177,6 +177,79 @@ upload dialog reports which happened and can switch back to the original.
 `sample-photo.jpg` in the project root is a photographed wireframe for trying
 it out.
 
+### Classical CV Engine
+
+A third engine alongside Gemini and Ollama that uses no model at all
+(`app/services/detect.py`, `emit.py`). It reads the same notation the prompts
+describe to the vision models, by measurement:
+
+| Notation | Read as | How |
+|---|---|---|
+| Box with an internal X | image | ink sampled along both diagonals |
+| Wide bar near the top | nav | aspect ratio and position |
+| Small box | button | size and aspect ratio |
+| Very wide short box | input | aspect ratio |
+| Horizontal stroke | text | thinner than any box |
+| Heavier stroke | heading | 1.3x the sketch's median line weight |
+| Small circle | avatar | circularity `4*pi*A/P^2` |
+| Box holding others | card | containment |
+
+Contours come from `findContours(RETR_TREE)`; keeping only even hierarchy
+depths yields one contour per drawn shape, because an outline produces both the
+outside of its stroke and the hole it encloses. Siblings that overlap
+vertically become a row, and a row of cards becomes a responsive grid. The
+result is emitted as Tailwind deterministically, in about half a second.
+
+### Evaluation
+
+`backend/eval/` holds a labelled dataset and a scoring harness. Sketches are
+drawn programmatically, so every box and class is known exactly, and each is
+also rendered as a photo (perspective, uneven light, noise) with its homography
+stored so labels can follow the pixels through the pipeline's own warp.
+
+```bash
+cd backend
+.venv\Scripts\python.exe -m eval.generate_dataset
+.venv\Scripts\python.exe -m eval.evaluate
+.venv\Scripts\python.exe -m eval.vlm_baseline --count 6
+```
+
+Held-out test split, 30 sketches, matched at IoU >= 0.5
+(full per-class tables in `eval/results.md`):
+
+| Pipeline | F1 | mean IoU |
+|---|---:|---:|
+| Flat sketch | 1.000 | 0.885 |
+| Photo, full pipeline | 0.886 | 0.793 |
+| Photo, no perspective correction | 0.596 | 0.885 |
+| Photo, Otsu instead of adaptive threshold | 0.900 | 0.792 |
+| Photo, no morphological closing | 0.957 | 0.891 |
+| Photo, no median denoise | 0.886 | 0.793 |
+
+What the ablation says:
+
+- **Perspective correction is the stage that matters**: removing it costs 29
+  points of F1.
+- **Morphological closing hurts on this data** (0.886 with, 0.957 without). It
+  exists to rejoin strokes a threshold breaks, and the synthetic strokes are
+  never broken, so here it can only merge neighbours. It is left on because
+  real pen-on-paper photos are where it should earn its place, and that has
+  not been measured.
+- Adaptive vs Otsu and the median filter make almost no difference here; the
+  background division already flattens the lighting.
+
+Against the vision-language model (`eval/results_vlm.md`), on element counts
+for 6 photographed sketches: the classical pipeline is off by 7% of elements,
+the model by 57%. Read the caveat in that file first - the model is asked to
+write a polished page, so merging three sketched lines into one paragraph is
+it doing its job. The gap shows the classical pipeline is more *faithful and
+predictable*, not that it makes a better web page.
+
+**Limits.** The dataset is synthetic: clean strokes, one layout family, no
+shadows or creases. Scores on real photographs will be lower, and that
+measurement has not been done. The warp also does not recover the page's true
+aspect ratio.
+
 ### Tests
 
 Both suites use the language's built-in runner, so there is no test dependency

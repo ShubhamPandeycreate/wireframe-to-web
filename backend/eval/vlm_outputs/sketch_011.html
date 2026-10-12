@@ -1,0 +1,131 @@
+<div class="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans antialiased">
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Brand Logo with Icon -->
+      <a href="#" class="flex items-center gap-2.5 font-bold text-xl tracking-tight text-slate-900 group">
+        <span class="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200 group-hover:scale-105 transition-transform">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+            <path d="M10 2a8 8 0 100 16 8 8 0 000-16zm1 11H9v-2h2v2zm0-4H9V5h2v4z"/>
+          </svg>
+        </span>
+        <span>Platform</span>
+      </a>
+
+      <!-- Navigation Links -->
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+        <a href="#features" class="hover:text-indigo-600 transition-colors">Features</a>
+        <a href="#solutions" class="hover:text-indigo-600 transition-colors">Solutions</a>
+        <a href="#pricing" class="hover:text-indigo-600 transition-colors">Pricing</a>
+        <a href="#resources" class="hover:text-indigo-600 transition-colors">Resources</a>
+      </nav>
+
+      <!-- Action Button -->
+      <div class="flex items-center gap-3">
+        <a href="#signup" class="inline-flex items-center justify-center px-4 py-2 text-sm font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+          Get Started
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20 flex flex-col justify-between">
+    <section class="max-w-3xl mb-12">
+      <!-- Headline (Bold upper strokes in sketch) -->
+      <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-950 tracking-tight leading-tight mb-4">
+        Build high-performance web applications with confidence.
+      </h1>
+      
+      <!-- Subheading / Copy (Lighter parallel lines in sketch) -->
+      <p class="text-base sm:text-lg text-slate-600 leading-relaxed mb-8 max-w-2xl">
+        Empower your development team with intuitive toolchains, production-grade components, and real-time observability built for modern digital experiences.
+      </p>
+
+      <!-- Action Button (Box below copy) -->
+      <div>
+        <a href="#explore" class="inline-flex items-center justify-center px-6 py-3 border border-slate-300 text-sm font-semibold rounded-lg text-slate-700 bg-white hover:bg-slate-50 hover:border-slate-400 active:bg-slate-100 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-slate-400">
+          Explore Features
+        </a>
+      </div>
+    </section>
+
+    <!-- 3-Column Card Grid (Matching sketch layout) -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
+      <!-- Card 1: Overview Card -->
+      <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900 mb-2">Automated Workflows</h3>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Streamline delivery pipelines with trigger-based builds, pre-configured tests, and intelligent rollbacks.
+          </p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-indigo-600">
+          <span>Learn workflow engines</span>
+          <span aria-hidden="true">&rarr;</span>
+        </div>
+      </div>
+
+      <!-- Card 2: Feature with Circular Avatar/Badge -->
+      <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-3 mb-4">
+            <span class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 font-semibold text-xs flex items-center justify-center ring-4 ring-emerald-50">
+              99%
+            </span>
+            <h3 class="text-lg font-bold text-slate-900">High Reliability</h3>
+          </div>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Enterprise-grade SLA uptime with multi-region redundancy and continuous health checks out of the box.
+          </p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-emerald-600">
+          <span>View system status</span>
+          <span aria-hidden="true">&rarr;</span>
+        </div>
+      </div>
+
+      <!-- Card 3: Feature with Circular Avatar/Badge -->
+      <div class="bg-white rounded-xl p-6 border border-slate-200 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+        <div>
+          <div class="flex items-center gap-3 mb-4">
+            <span class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 font-semibold text-xs flex items-center justify-center ring-4 ring-indigo-50">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/>
+              </svg>
+            </span>
+            <h3 class="text-lg font-bold text-slate-900">Edge Compute</h3>
+          </div>
+          <p class="text-sm text-slate-600 leading-relaxed">
+            Execute logic closer to your users with ultra-low latency worldwide caching and dynamic rendering.
+          </p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-indigo-600">
+          <span>Explore global network</span>
+          <span aria-hidden="true">&rarr;</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Action Bar / Subscription & Contact Row -->
+    <section class="mt-auto pt-6 border-t border-slate-200">
+      <form class="flex flex-col sm:flex-row items-center gap-3" onsubmit="event.preventDefault();">
+        <label for="newsletter-email" class="sr-only">Email address</label>
+        <div class="relative w-full sm:flex-1">
+          <input 
+            type="email" 
+            id="newsletter-email" 
+            placeholder="Enter your work email for product updates..." 
+            class="w-full px-4 py-3 rounded-lg border border-slate-300 bg-white text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-sm text-sm"
+          />
+        </div>
+        <button 
+          type="submit" 
+          class="w-full sm:w-auto px-6 py-3 bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white font-medium rounded-lg shadow-sm text-sm transition-all focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 whitespace-nowrap"
+        >
+          Subscribe
+        </button>
+      </form>
+    </section>
+  </main>
+</div>

@@ -1,0 +1,115 @@
+<div class="min-h-screen bg-slate-50 text-slate-800 font-sans antialiased flex flex-col justify-between">
+  <!-- Top Navigation Bar -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Logo / Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm shadow-indigo-200">
+          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+          </svg>
+        </div>
+        <span class="font-bold text-lg text-slate-900 tracking-tight">NexusFlow</span>
+      </div>
+
+      <!-- Navigation Links (Center) -->
+      <nav class="hidden md:flex items-center gap-8 text-sm font-medium text-slate-600">
+        <a href="#" class="text-indigo-600 font-semibold hover:text-indigo-700 transition-colors">Platform</a>
+        <a href="#" class="hover:text-slate-900 transition-colors">Solutions</a>
+        <a href="#" class="hover:text-slate-900 transition-colors">Resources</a>
+        <a href="#" class="hover:text-slate-900 transition-colors">Pricing</a>
+      </nav>
+
+      <!-- Action Button -->
+      <div>
+        <a href="#" class="inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 active:bg-indigo-800 transition-all shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+          Get Started
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16 flex-1 w-full space-y-16">
+    <!-- Hero Section (Text Left, Image Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+      <!-- Left: Heading & Description -->
+      <div class="lg:col-span-7 space-y-6">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-xs font-semibold text-indigo-700">
+          <span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span>
+          Next-Gen Infrastructure
+        </div>
+        <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-tight">
+          Supercharge your workflow with intelligent automation
+        </h1>
+        <p class="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+          Streamline deployments, unify distributed teams, and monitor mission-critical services in a single, high-performance workspace designed for engineering speed.
+        </p>
+        <div class="pt-2">
+          <a href="#" class="inline-flex items-center justify-center px-6 py-3 text-base font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-md hover:shadow-lg transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+            Start Free Trial
+          </a>
+        </div>
+      </div>
+
+      <!-- Right: Main Image Container -->
+      <div class="lg:col-span-5">
+        <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden shadow-xl border border-slate-200/80 group">
+          <img 
+            src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80" 
+            alt="Data and workflow dashboard analytics" 
+            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-slate-900/40 via-transparent to-transparent"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Cards Section (2 Column Grid) -->
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Card 1 -->
+      <div class="bg-white p-7 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="w-12 h-12 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600 mb-5">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Automated CI/CD Pipelines</h3>
+        <p class="text-slate-600 leading-relaxed text-sm sm:text-base">
+          Trigger build processes and zero-downtime releases effortlessly across clusters with built-in rollback capabilities and verification metrics.
+        </p>
+      </div>
+
+      <!-- Card 2 -->
+      <div class="bg-white p-7 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md transition-shadow">
+        <div class="w-12 h-12 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 mb-5">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+        </div>
+        <h3 class="text-xl font-bold text-slate-900 mb-2">Enterprise-Grade Security</h3>
+        <p class="text-slate-600 leading-relaxed text-sm sm:text-base">
+          Ensure compliance with real-time policy enforcement, granular role-based access control, and end-to-end data encryption by default.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Bar / Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-500">
+      <div class="flex items-center gap-6">
+        <span>&copy; 2025 NexusFlow Inc. All rights reserved.</span>
+        <a href="#" class="hover:text-slate-900 transition-colors">Privacy</a>
+        <a href="#" class="hover:text-slate-900 transition-colors">Terms</a>
+        <a href="#" class="hover:text-slate-900 transition-colors">Security</a>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+          All Systems Operational
+        </span>
+      </div>
+    </div>
+  </footer>
+</div>
