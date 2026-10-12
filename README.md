@@ -157,6 +157,26 @@ npm install
 npm run dev
 ```
 
+### Paper Photo Cleanup
+
+Photos of paper arrive skewed, unevenly lit and surrounded by desk. Before a
+photo reaches the model it goes through an OpenCV pass in the backend
+(`POST /api/preprocess`, `app/services/preprocess.py`):
+
+1. Downscale to a 1600px working edge.
+2. Canny edges, then the largest convex 4-point contour covering 25-95% of the
+   frame is taken as the sheet.
+3. `getPerspectiveTransform` + `warpPerspective` flatten it to a rectangle.
+4. Divide out the lighting gradient, adaptive-threshold to black strokes on
+   white, then median blur and a morphological close to rejoin broken strokes.
+
+Each stage degrades gracefully: with no page outline found the image is still
+cleaned, and if the backend is unreachable the original photo is used. The
+upload dialog reports which happened and can switch back to the original.
+
+`sample-photo.jpg` in the project root is a photographed wireframe for trying
+it out.
+
 ### Tests
 
 Both suites use the language's built-in runner, so there is no test dependency

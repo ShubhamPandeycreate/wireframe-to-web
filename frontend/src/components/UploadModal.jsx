@@ -1,10 +1,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Upload, Camera, RefreshCw, CheckCircle2, Image as ImageIcon } from 'lucide-react';
-import { downscaleDataUrl } from '../lib/image';
+import { downscaleDataUrl, enhanceWireframePhoto } from '../lib/image';
 
 export default function UploadModal({ isOpen, onClose, onSelectImage }) {
   const [activeTab, setActiveTab] = useState('upload'); // 'upload' | 'camera'
   const [previewImage, setPreviewImage] = useState(null);
+  const [originalImage, setOriginalImage] = useState(null);
+  const [useCleaned, setUseCleaned] = useState(true);
+  const [cleanup, setCleanup] = useState(null); // { pageDetected, failed } once done
+  const [isCleaning, setIsCleaning] = useState(false);
+  const cleanedImageRef = useRef(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
 
@@ -49,6 +54,24 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
     }
   };
 
+  /**
+   * Every source lands here: keep the original, then run the photo through the
+   * backend's flatten-and-clean pass. Detail matters to the page detector, so
+   * the image is only capped at 2000px rather than the usual 1024.
+   */
+  const acceptImage = async (dataUrl) => {
+    const sized = await downscaleDataUrl(dataUrl, 2000);
+    setOriginalImage(sized);
+    setPreviewImage(sized);
+    setUseCleaned(true);
+    setIsCleaning(true);
+    const result = await enhanceWireframePhoto(sized);
+    cleanedImageRef.current = result.image;
+    setCleanup({ pageDetected: result.pageDetected, failed: result.failed });
+    setPreviewImage(result.image);
+    setIsCleaning(false);
+  };
+
   const capturePhoto = () => {
     const video = videoRef.current;
     if (!video) return;
@@ -59,8 +82,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    const dataUrl = canvas.toDataURL('image/png');
-    downscaleDataUrl(dataUrl).then(setPreviewImage);
+    acceptImage(canvas.toDataURL('image/png'));
     stopCamera();
   };
 
@@ -69,9 +91,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
-      downscaleDataUrl(event.target.result).then(setPreviewImage);
-    };
+    reader.onload = (event) => acceptImage(event.target.result);
     reader.readAsDataURL(file);
   };
 
@@ -81,9 +101,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
     if (!file) return;
 
     const reader = new FileReader();
-    reader.onload = (event) => {
-      downscaleDataUrl(event.target.result).then(setPreviewImage);
-    };
+    reader.onload = (event) => acceptImage(event.target.result);
     reader.readAsDataURL(file);
   };
 
@@ -93,9 +111,17 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
     handleClose();
   };
 
+  const resetPreview = () => {
+    cleanedImageRef.current = null;
+    setPreviewImage(null);
+    setOriginalImage(null);
+    setCleanup(null);
+    setIsCleaning(false);
+  };
+
   const handleClose = () => {
     stopCamera();
-    setPreviewImage(null);
+    resetPreview();
     onClose();
   };
 
@@ -126,7 +152,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
         {/* Tab Switcher */}
         <div className="flex border-b border-slate-800 bg-slate-950/50 p-1">
           <button
-            onClick={() => { setActiveTab('upload'); setPreviewImage(null); }}
+            onClick={() => { setActiveTab('upload'); resetPreview(); }}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition ${
               activeTab === 'upload' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -135,7 +161,7 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
             <span>Upload Photo</span>
           </button>
           <button
-            onClick={() => { setActiveTab('camera'); setPreviewImage(null); }}
+            onClick={() => { setActiveTab('camera'); resetPreview(); }}
             className={`flex-1 py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition ${
               activeTab === 'camera' ? 'bg-slate-800 text-white shadow-sm' : 'text-slate-400 hover:text-slate-200'
             }`}
@@ -151,9 +177,41 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
             <div className="w-full flex flex-col items-center gap-4">
               <div className="relative max-h-64 rounded-xl overflow-hidden border border-slate-700 bg-black">
                 <img src={previewImage} alt="Wireframe Preview" className="max-h-64 object-contain" />
+                {isCleaning && (
+                  <div className="absolute inset-0 bg-slate-950/70 flex items-center justify-center gap-2 text-xs font-semibold text-indigo-300">
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Flattening the page...</span>
+                  </div>
+                )}
               </div>
+
+              {/* Cleanup result and the escape hatch back to the raw photo */}
+              {cleanup && (
+                <div className="w-full flex items-center justify-between gap-3 text-[11px]">
+                  <span className={cleanup.failed ? 'text-amber-400' : 'text-slate-400'}>
+                    {cleanup.failed
+                      ? 'Cleanup unavailable - using the original photo.'
+                      : cleanup.pageDetected
+                      ? 'Page detected: flattened to a rectangle and cleaned.'
+                      : 'No page outline found - cleaned without flattening.'}
+                  </span>
+                  {!cleanup.failed && (
+                    <button
+                      onClick={() => {
+                        const next = !useCleaned;
+                        setUseCleaned(next);
+                        setPreviewImage(next ? cleanedImageRef.current : originalImage);
+                      }}
+                      className="shrink-0 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+                    >
+                      {useCleaned ? 'Show original' : 'Show cleaned'}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <button
-                onClick={() => { setPreviewImage(null); if (activeTab === 'camera') startCamera(); }}
+                onClick={() => { resetPreview(); if (activeTab === 'camera') startCamera(); }}
                 className="text-xs text-rose-400 hover:text-rose-300 flex items-center gap-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" />

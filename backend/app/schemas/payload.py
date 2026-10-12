@@ -35,6 +35,22 @@ class GenerateRequest(BaseModel):
     )
 
 
+class PreprocessRequest(BaseModel):
+    image: str = Field(
+        ...,
+        max_length=MAX_IMAGE_CHARS,
+        description="Base64-encoded photo of a paper wireframe, as a data URL or raw base64"
+    )
+
+
+class PreprocessResponse(BaseModel):
+    image: str = Field(..., description="Cleaned PNG as a base64 data URL")
+    page_detected: bool = Field(
+        ...,
+        description="True when a sheet of paper was found and flattened to a rectangle"
+    )
+
+
 class EngineStatus(BaseModel):
     gemini_available: bool
     ollama_available: bool

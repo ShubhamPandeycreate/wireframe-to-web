@@ -1,3 +1,4 @@
+import base64
 import io
 import json
 import logging
@@ -8,9 +9,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from .config import settings
-from .schemas.payload import GenerateRequest, EngineStatus
+from .schemas.payload import (
+    GenerateRequest,
+    EngineStatus,
+    PreprocessRequest,
+    PreprocessResponse,
+)
 from .services.gemini_service import stream_gemini, has_gemini_key, decode_base64_image
 from .services.ollama_service import stream_ollama, check_ollama_status
+from .services.preprocess import enhance_wireframe
 
 logging.basicConfig(
     level=logging.INFO,
@@ -55,6 +62,31 @@ async def get_engine_status():
         ollama_models=models,
         active_engine=settings.DEFAULT_ENGINE,
         demo_mode=not gemini_ok,
+    )
+
+
+@app.post("/api/preprocess", response_model=PreprocessResponse)
+async def preprocess_photo(payload: PreprocessRequest):
+    """Flatten and clean a photo of a paper wireframe before generation."""
+    try:
+        image_bytes, _ = decode_base64_image(payload.image)
+    except Exception as exc:
+        logger.warning("Rejected malformed image for preprocessing: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded image could not be decoded as a valid PNG or JPEG."
+        )
+
+    try:
+        cleaned, page_detected = enhance_wireframe(image_bytes)
+    except Exception as exc:
+        logger.exception("Preprocessing failed")
+        raise HTTPException(status_code=400, detail=f"Could not process the image: {exc}")
+
+    encoded = base64.b64encode(cleaned).decode()
+    return PreprocessResponse(
+        image=f"data:image/png;base64,{encoded}",
+        page_detected=page_detected,
     )
 
 

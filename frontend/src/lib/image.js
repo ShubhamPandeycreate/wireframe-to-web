@@ -31,3 +31,27 @@ export function downscaleDataUrl(dataUrl, maxEdge = MAX_IMAGE_EDGE) {
     img.src = dataUrl;
   });
 }
+
+/**
+ * Hand a photo to the backend's OpenCV pipeline: find the sheet of paper,
+ * flatten it to a rectangle and reduce it to black strokes on white.
+ *
+ * Returns the cleaned data URL and whether a page was actually found. On any
+ * failure the original is returned unchanged, because a slightly skewed photo
+ * still generates a component.
+ */
+export async function enhanceWireframePhoto(dataUrl) {
+  try {
+    const res = await fetch('/api/preprocess', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: dataUrl }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    return { image: data.image, pageDetected: data.page_detected, failed: false };
+  } catch (err) {
+    console.error('Photo cleanup failed, using the original:', err);
+    return { image: dataUrl, pageDetected: false, failed: true };
+  }
+}
