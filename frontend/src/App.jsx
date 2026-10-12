@@ -5,7 +5,8 @@ import {
   Eye, 
   Code, 
   AlertCircle, 
-  Laptop
+  Laptop,
+  ScanEye
 } from 'lucide-react';
 
 import Canvas from './components/Canvas';
@@ -58,8 +59,12 @@ export default function App() {
     return engine === 'ollama' ? engineStatus.ollama_available : true;
   };
 
+  // The classical pipeline runs in the backend with no model or network, so it
+  // has no availability to report.
+
   // Amber distinguishes "works, but not really generating" from "ready".
   const statusDotClass = (engine) => {
+    if (engine === 'cv') return 'bg-emerald-400';
     if (!engineStatus) return 'bg-slate-600';
     if (engine === 'ollama') {
       return engineStatus.ollama_available ? 'bg-emerald-400' : 'bg-rose-500';
@@ -69,6 +74,9 @@ export default function App() {
   };
 
   const engineTitle = (engine) => {
+    if (engine === 'cv') {
+      return 'Classical OpenCV pipeline: contours, Hough lines and shape rules. No model, no network.';
+    }
     if (!engineStatus) return 'Checking availability...';
     if (engine === 'ollama') {
       return engineStatus.ollama_available
@@ -116,6 +124,21 @@ export default function App() {
         <div className="flex items-center gap-3">
           {/* Engine Selector */}
           <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+            {/* Classical computer vision */}
+            <button
+              onClick={() => setSelectedEngine('cv')}
+              title={engineTitle('cv')}
+              className={`px-3 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition ${
+                selectedEngine === 'cv'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass('cv')}`} />
+              <ScanEye className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Classical CV</span>
+            </button>
+
             {/* Gemini */}
             <button
               onClick={() => setSelectedEngine('gemini')}

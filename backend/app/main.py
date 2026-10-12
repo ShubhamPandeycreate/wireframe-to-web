@@ -18,6 +18,7 @@ from .schemas.payload import (
 from .services.gemini_service import stream_gemini, has_gemini_key, decode_base64_image
 from .services.ollama_service import stream_ollama, check_ollama_status
 from .services.preprocess import enhance_wireframe
+from .services.cv_service import stream_cv
 
 logging.basicConfig(
     level=logging.INFO,
@@ -98,7 +99,14 @@ async def sse_token_generator(payload: GenerateRequest):
     engine = payload.engine or settings.DEFAULT_ENGINE
 
     # Select generator
-    if engine == "ollama":
+    if engine == "cv":
+        token_stream = stream_cv(
+            image=payload.image,
+            prompt=payload.prompt,
+            history=payload.history,
+            current_code=payload.current_code
+        )
+    elif engine == "ollama":
         token_stream = stream_ollama(
             image=payload.image,
             prompt=payload.prompt,

@@ -83,7 +83,9 @@ def warp_to_rectangle(image: np.ndarray, quad: np.ndarray) -> np.ndarray:
     return cv2.warpPerspective(image, matrix, (width, height))
 
 
-def binarize_strokes(gray: np.ndarray) -> np.ndarray:
+def binarize_strokes(
+    gray: np.ndarray, adaptive: bool = True, denoise: bool = True, close: bool = True
+) -> np.ndarray:
     """Reduce a photographed drawing to black strokes on white.
 
     Adaptive thresholding rather than a global one: a photo is usually brighter
@@ -93,19 +95,34 @@ def binarize_strokes(gray: np.ndarray) -> np.ndarray:
     background = cv2.medianBlur(gray, 51)
     normalized = cv2.divide(gray, background, scale=255)
 
-    binary = cv2.adaptiveThreshold(
-        normalized, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 25, 15
-    )
-    # Drop paper grain, then rejoin strokes the threshold nibbled through.
-    binary = cv2.medianBlur(binary, 3)
-    binary = cv2.morphologyEx(
-        binary, cv2.MORPH_CLOSE, np.ones((2, 2), np.uint8), iterations=1
-    )
+    if adaptive:
+        binary = cv2.adaptiveThreshold(
+            normalized, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, 25, 15
+        )
+    else:
+        # Otsu: one global cutoff. Kept switchable for the ablation study.
+        binary = cv2.threshold(
+            normalized, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+        )[1]
+
+    if denoise:
+        binary = cv2.medianBlur(binary, 3)  # drop paper grain
+    if close:
+        # Rejoin strokes the threshold nibbled through.
+        binary = cv2.morphologyEx(
+            binary, cv2.MORPH_CLOSE, np.ones((2, 2), np.uint8), iterations=1
+        )
     return binary
 
 
-def enhance_wireframe(image_bytes: bytes) -> tuple[bytes, bool]:
-    """Photo bytes in, clean PNG bytes out. Returns (png, page_was_detected)."""
+def enhance_to_binary(
+    image_bytes: bytes, warp: bool = True, **binarize_options
+) -> tuple[np.ndarray, bool]:
+    """Photo bytes in, binary image array out. Returns (image, page_detected).
+
+    The switches exist for the ablation study in eval/; production uses the
+    defaults, which is every stage enabled.
+    """
     buffer = np.frombuffer(image_bytes, np.uint8)
     image = cv2.imdecode(buffer, cv2.IMREAD_COLOR)
     if image is None:
@@ -116,12 +133,17 @@ def enhance_wireframe(image_bytes: bytes) -> tuple[bytes, bool]:
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    quad = find_page_quad(gray)
+    quad = find_page_quad(gray) if warp else None
     if quad is not None:
         gray = cv2.cvtColor(warp_to_rectangle(image, quad), cv2.COLOR_BGR2GRAY)
 
-    cleaned = binarize_strokes(gray)
+    return binarize_strokes(gray, **binarize_options), quad is not None
+
+
+def enhance_wireframe(image_bytes: bytes) -> tuple[bytes, bool]:
+    """Photo bytes in, clean PNG bytes out. Returns (png, page_was_detected)."""
+    cleaned, page_detected = enhance_to_binary(image_bytes)
     ok, encoded = cv2.imencode(".png", cleaned)
     if not ok:
         raise ValueError("Processed image could not be encoded")
-    return encoded.tobytes(), quad is not None
+    return encoded.tobytes(), page_detected

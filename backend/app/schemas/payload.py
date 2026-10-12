@@ -29,9 +29,9 @@ class GenerateRequest(BaseModel):
         None,
         description="Current HTML code for contextual refinement"
     )
-    engine: Optional[Literal["gemini", "ollama"]] = Field(
+    engine: Optional[Literal["gemini", "ollama", "cv"]] = Field(
         None,
-        description="Override active AI engine (gemini or ollama)"
+        description="Override active engine: gemini, ollama, or cv (classical pipeline)"
     )
 
 
