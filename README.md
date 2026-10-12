@@ -157,6 +157,19 @@ npm install
 npm run dev
 ```
 
+### Tests
+
+Both suites use the language's built-in runner, so there is no test dependency
+to install.
+
+```bash
+cd frontend && npm test
+```
+
+```bash
+cd backend && .venv\Scripts\python.exe -m unittest discover -s tests -t .
+```
+
 ---
 
 ## Visual Wireframe Notation Guide
