@@ -73,19 +73,91 @@ def find_page_quad(gray: np.ndarray):
     return None
 
 
-def warp_to_rectangle(image: np.ndarray, quad: np.ndarray) -> np.ndarray:
-    """Flatten the quadrilateral onto a head-on rectangle."""
+# A focal length outside this range, as a multiple of the image's long edge, is
+# not a camera anyone photographs paper with: it means the solve was
+# ill-conditioned rather than that the lens is extraordinary.
+PLAUSIBLE_FOCAL = (0.5, 4.0)
+
+
+def side_length_ratio(quad: np.ndarray) -> float:
     tl, tr, br, bl = quad
-    width = int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl)))
-    height = int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl)))
-    width, height = max(width, 1), max(height, 1)
+    width = max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl))
+    height = max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl))
+    return float(width / max(height, 1e-6))
+
+
+def estimate_aspect_ratio(quad: np.ndarray, image_shape) -> float:
+    """True width / height of the sheet, undoing perspective foreshortening.
+
+    Measuring the quadrilateral's sides is not enough: the far edge of a tilted
+    sheet looks shorter, so the ratio of side lengths is off by 11% on average
+    and 30% at worst for ordinary phone angles. The four corners do determine
+    the answer under a pinhole camera with square pixels and its principal
+    point at the image centre (Zhang and He, "Whiteboard Scanning and Image
+    Enhancement", 2007): the two pairs of opposite edges give two vanishing
+    directions, those must be perpendicular in space, and that fixes the focal
+    length and with it the ratio.
+
+    Head-on, the vanishing points run off to infinity and the focal length is
+    unconstrained, so an implausible one is taken as the sign of a bad solve
+    and the side lengths are used instead. They are accurate in exactly that
+    case.
+    """
+    height, width = image_shape[:2]
+    centre = np.array([width / 2.0, height / 2.0])
+    tl, tr, br, bl = (np.append(np.asarray(p, dtype=float) - centre, 1.0) for p in quad)
+    m1, m2, m3, m4 = tl, tr, bl, br
+
+    with np.errstate(divide="ignore", invalid="ignore"):
+        k2 = np.dot(np.cross(m1, m4), m3) / np.dot(np.cross(m2, m4), m3)
+        k3 = np.dot(np.cross(m1, m4), m2) / np.dot(np.cross(m3, m4), m2)
+        n2 = k2 * m2 - m1
+        n3 = k3 * m3 - m1
+        focal_squared = -(n2[0] * n3[0] + n2[1] * n3[1]) / (n2[2] * n3[2])
+
+    fallback = side_length_ratio(quad)
+    if not np.isfinite(focal_squared) or focal_squared <= 0:
+        return fallback
+    focal = np.sqrt(focal_squared)
+    low, high = (bound * max(width, height) for bound in PLAUSIBLE_FOCAL)
+    if not low <= focal <= high:
+        return fallback
+
+    ratio_squared = (
+        ((n2[0] ** 2 + n2[1] ** 2) / focal_squared + n2[2] ** 2)
+        / ((n3[0] ** 2 + n3[1] ** 2) / focal_squared + n3[2] ** 2)
+    )
+    if not np.isfinite(ratio_squared) or ratio_squared <= 0:
+        return fallback
+    return float(np.sqrt(ratio_squared))
+
+
+def page_transform(quad: np.ndarray, image_shape):
+    """Homography taking the sheet to a rectangle of its true proportions.
+
+    Returns (matrix, (width, height)). The output keeps the pixel area the
+    side lengths suggest, so correcting the proportions costs no resolution.
+    """
+    tl, tr, br, bl = quad
+    area = (
+        max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl))
+        * max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl))
+    )
+    ratio = estimate_aspect_ratio(quad, image_shape)
+    width = max(int(round(np.sqrt(area * ratio))), 1)
+    height = max(int(round(np.sqrt(area / ratio))), 1)
 
     destination = np.array(
         [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
         dtype="float32",
     )
-    matrix = cv2.getPerspectiveTransform(quad, destination)
-    return cv2.warpPerspective(image, matrix, (width, height))
+    return cv2.getPerspectiveTransform(quad, destination), (width, height)
+
+
+def warp_to_rectangle(image: np.ndarray, quad: np.ndarray) -> np.ndarray:
+    """Flatten the quadrilateral onto a head-on rectangle."""
+    matrix, size = page_transform(quad, image.shape)
+    return cv2.warpPerspective(image, matrix, size)
 
 
 def binarize_strokes(

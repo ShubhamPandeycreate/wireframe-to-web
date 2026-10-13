@@ -104,5 +104,54 @@ class TestEnhanceWireframe(unittest.TestCase):
             enhance_wireframe(b"this is not an image")
 
 
+
+def _pinhole_corners(true_ratio, pitch_deg, yaw_deg, width=1500, height=1200, focal=1400):
+    """Corners (tl, tr, br, bl) of a sheet as a pinhole camera would see it."""
+    pitch, yaw = np.radians(pitch_deg), np.radians(yaw_deg)
+    rx = np.array([[1, 0, 0], [0, np.cos(pitch), -np.sin(pitch)], [0, np.sin(pitch), np.cos(pitch)]])
+    ry = np.array([[np.cos(yaw), 0, np.sin(yaw)], [0, 1, 0], [-np.sin(yaw), 0, np.cos(yaw)]])
+    w, h = true_ratio, 1.0
+    sheet = np.array([[-w / 2, -h / 2, 0], [w / 2, -h / 2, 0], [w / 2, h / 2, 0], [-w / 2, h / 2, 0]])
+    points = sheet @ (ry @ rx).T
+    points[:, 2] += 1.9 * max(w, h) * focal / min(width, height)
+    u = focal * points[:, 0] / points[:, 2] + width / 2
+    v = focal * points[:, 1] / points[:, 2] + height / 2
+    return np.float32(np.stack([u, v], axis=1)), (height, width)
+
+
+class TestAspectRatio(unittest.TestCase):
+    def test_recovers_a4_from_a_tilted_view_where_side_lengths_do_not(self):
+        from app.services.preprocess import estimate_aspect_ratio, side_length_ratio
+
+        quad, shape = _pinhole_corners(1.414, pitch_deg=30, yaw_deg=20)
+        self.assertAlmostEqual(estimate_aspect_ratio(quad, shape), 1.414, delta=0.01)
+        # the naive measure is what the pipeline used before, and it is well off
+        self.assertGreater(abs(side_length_ratio(quad) - 1.414), 0.08)
+
+    def test_recovers_portrait_and_square_sheets(self):
+        from app.services.preprocess import estimate_aspect_ratio
+
+        for true_ratio in (0.707, 1.0):
+            quad, shape = _pinhole_corners(true_ratio, pitch_deg=-25, yaw_deg=12)
+            self.assertAlmostEqual(
+                estimate_aspect_ratio(quad, shape), true_ratio, delta=0.01
+            )
+
+    def test_head_on_view_falls_back_to_side_lengths(self):
+        # With no perspective the focal length cannot be solved for; the side
+        # lengths are exact here, so falling back to them is the right answer.
+        from app.services.preprocess import estimate_aspect_ratio
+
+        quad, shape = _pinhole_corners(1.414, pitch_deg=0, yaw_deg=0)
+        self.assertAlmostEqual(estimate_aspect_ratio(quad, shape), 1.414, delta=0.01)
+
+    def test_flattened_page_has_the_recovered_proportions(self):
+        from app.services.preprocess import warp_to_rectangle
+
+        quad, shape = _pinhole_corners(1.414, pitch_deg=28, yaw_deg=-18)
+        flat = warp_to_rectangle(np.zeros((*shape, 3), np.uint8), quad)
+        self.assertAlmostEqual(flat.shape[1] / flat.shape[0], 1.414, delta=0.02)
+
+
 if __name__ == "__main__":
     unittest.main()

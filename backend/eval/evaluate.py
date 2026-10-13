@@ -21,8 +21,11 @@ from app.services.preprocess import (
     WORKING_EDGE,
     binarize_strokes,
     enhance_to_binary,
+    estimate_aspect_ratio,
     find_page_quad,
-    warp_to_rectangle,
+    load_working_image,
+    page_transform,
+    side_length_ratio,
 )
 
 DATA_DIR = Path(__file__).resolve().parent / "dataset"
@@ -87,14 +90,7 @@ def _pipeline_matrix(image_bytes: bytes, warp: bool):
     if warp:
         quad = find_page_quad(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY))
         if quad is not None:
-            tl, tr, br, bl = quad
-            width = max(int(max(np.linalg.norm(br - bl), np.linalg.norm(tr - tl))), 1)
-            height = max(int(max(np.linalg.norm(tr - br), np.linalg.norm(tl - bl))), 1)
-            destination = np.array(
-                [[0, 0], [width - 1, 0], [width - 1, height - 1], [0, height - 1]],
-                dtype="float32",
-            )
-            matrix = cv2.getPerspectiveTransform(quad, destination)
+            matrix, _ = page_transform(quad, image.shape)
     resize = np.array([[scale, 0, 0], [0, scale, 0], [0, 0, 1]], dtype="float32")
     return matrix @ resize
 
@@ -194,6 +190,61 @@ def run_condition(name: str, condition: str, split: str = "test", **options) -> 
     }
 
 
+def aspect_recovery(split: str) -> dict:
+    """How close the flattened sheet's proportions are to the truth.
+
+    Every sketch is drawn on a square canvas, so the true width / height is
+    exactly 1. Compared: the ratio of the detected quadrilateral's side
+    lengths, and the pinhole-model estimate the pipeline actually uses.
+    """
+    index = json.loads((DATA_DIR / "index.json").read_text())
+    samples = index.get(split, index["samples"])
+    naive, corrected = [], []
+    for sample in samples:
+        image = load_working_image((DATA_DIR / "photo" / f"{sample}.jpg").read_bytes())
+        quad = find_page_quad(cv2.cvtColor(image, cv2.COLOR_BGR2GRAY))
+        if quad is None:
+            continue
+        naive.append(abs(side_length_ratio(quad) - 1.0))
+        corrected.append(abs(estimate_aspect_ratio(quad, image.shape) - 1.0))
+    return {
+        "samples": len(samples),
+        "naive": np.array(naive),
+        "corrected": np.array(corrected),
+    }
+
+
+def aspect_section(split: str) -> list:
+    aspect = aspect_recovery(split)
+    lines = [
+        "",
+        "## Aspect ratio recovery",
+        "",
+        f"The sheet was found in {len(aspect['naive'])} of {aspect['samples']} "
+        "photographs. Its true width / height is 1.000; the error is the absolute "
+        "difference from that.",
+        "",
+        "| Estimate | Mean error | 95th percentile | Worst |",
+        "|---|---:|---:|---:|",
+    ]
+    for label, key in (
+        ("Side lengths of the quadrilateral", "naive"),
+        ("Pinhole model (used by the pipeline)", "corrected"),
+    ):
+        values = aspect[key]
+        if len(values):
+            lines.append(
+                f"| {label} | {values.mean():.3f} | "
+                f"{np.percentile(values, 95):.3f} | {values.max():.3f} |"
+            )
+    if len(aspect["naive"]):
+        print(
+            f"  aspect error: side lengths {aspect['naive'].mean():.3f}, "
+            f"pinhole {aspect['corrected'].mean():.3f}"
+        )
+    return lines
+
+
 def per_class_table(result: dict) -> str:
     lines = [
         "| Class | GT | TP | FP | FN | Precision | Recall | F1 |",
@@ -275,6 +326,9 @@ def main():
         ):
             if predicted_kind != truth_kind:
                 out.append(f"| {truth_kind} | {predicted_kind} | {count} |")
+
+    if args.condition != "flat":
+        out += aspect_section(args.split)
 
     RESULTS.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"\nwrote {RESULTS}")

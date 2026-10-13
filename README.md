@@ -166,9 +166,19 @@ photo reaches the model it goes through an OpenCV pass in the backend
 1. Downscale to a 1600px working edge.
 2. Canny edges, then the largest convex 4-point contour covering 25-95% of the
    frame is taken as the sheet.
-3. `getPerspectiveTransform` + `warpPerspective` flatten it to a rectangle.
-4. Divide out the lighting gradient, adaptive-threshold to black strokes on
-   white, then median blur and a morphological close to rejoin broken strokes.
+3. Recover the sheet's true proportions from its four corners, then
+   `getPerspectiveTransform` + `warpPerspective` flatten it to a rectangle of
+   that shape.
+4. Divide out the lighting gradient and adaptive-threshold to black strokes on
+   white.
+
+Step 3 matters because measuring the quadrilateral's sides is not enough: the
+far edge of a tilted sheet looks shorter. Under a pinhole camera with square
+pixels and a centred principal point, the two pairs of opposite edges give two
+vanishing directions that must be perpendicular in space, which fixes the focal
+length and with it the width-to-height ratio (Zhang and He, 2007). Head-on, the
+focal length is unconstrained, so an implausible one is treated as a bad solve
+and the side lengths are used instead - they are accurate in exactly that case.
 
 Each stage degrades gracefully: with no page outline found the image is still
 cleaned, and if the backend is unreachable the original photo is used. The
@@ -200,12 +210,18 @@ outside of its stroke and the hole it encloses. Siblings that overlap
 vertically become a row, and a row of cards becomes a responsive grid. The
 result is emitted as Tailwind deterministically, in about half a second.
 
+The **CV Pipeline** tab shows every intermediate image for the sketch last
+generated from - input, edge map, page outline, flattened sheet, binarised
+strokes, and the detections boxed by kind - produced by the same functions the
+engine runs (`POST /api/pipeline`).
+
 ### Evaluation
 
 `backend/eval/` holds a labelled dataset and a scoring harness. Sketches are
 drawn programmatically, so every box and class is known exactly, and each is
-also rendered as a photo (perspective, uneven light, noise) with its homography
-stored so labels can follow the pixels through the pipeline's own warp.
+also photographed by a simulated pinhole camera (tilt, uneven light, noise)
+with its homography stored so labels can follow the pixels through the
+pipeline's own warp. The images are regenerated from a seed, not stored.
 
 ```bash
 cd backend
@@ -219,36 +235,53 @@ Held-out test split, 30 sketches, matched at IoU >= 0.5
 
 | Pipeline | F1 | mean IoU |
 |---|---:|---:|
-| Flat sketch | 1.000 | 0.885 |
-| Photo, full pipeline | 0.886 | 0.793 |
-| Photo, no perspective correction | 0.596 | 0.885 |
-| Photo, Otsu instead of adaptive threshold | 0.900 | 0.792 |
-| Photo, no morphological closing | 0.957 | 0.891 |
-| Photo, no median denoise | 0.886 | 0.793 |
+| Flat sketch | 1.000 | 0.963 |
+| Photo, full pipeline | 0.986 | 0.907 |
+| Photo, no perspective correction | 0.674 | 0.909 |
+| Photo, Otsu instead of adaptive threshold | 0.994 | 0.908 |
+| Photo, plus 3x3 median denoise | 0.987 | 0.907 |
+| Photo, plus morphological closing of the ink | 0.965 | 0.798 |
 
-What the ablation says:
+| Sheet proportions (true value 1.000) | Mean error | Worst |
+|---|---:|---:|
+| Side lengths of the quadrilateral | 0.070 | 0.234 |
+| Pinhole model | 0.001 | 0.003 |
 
-- **Perspective correction is the stage that matters**: removing it costs 29
+What the measurements say:
+
+- **Perspective correction is the stage that matters**: removing it costs 31
   points of F1.
-- **Morphological closing hurts on this data** (0.886 with, 0.957 without). It
-  exists to rejoin strokes a threshold breaks, and the synthetic strokes are
-  never broken, so here it can only merge neighbours. It is left on because
-  real pen-on-paper photos are where it should earn its place, and that has
-  not been measured.
-- Adaptive vs Otsu and the median filter make almost no difference here; the
-  background division already flattens the lighting.
+- **The pinhole model recovers the sheet's shape** to within 0.3% on every
+  test photo, where side lengths are off by 7% on average and 23% at worst.
+- **Two cleanup steps are off by default.** Closing the ink lowers both F1
+  and box accuracy. A 3x3 median filter is neutral on this dataset but
+  fragments the thin lines of a real hand-drawn sketch: on the bundled sample
+  it turned nine lines into headings where two were drawn. Both are kept as
+  switches so the table can keep showing their effect. The closing step
+  originally had the wrong polarity and was erasing strokes; the evaluation
+  is what exposed that.
+- Otsu scores slightly above the adaptive threshold here. The adaptive one is
+  kept because the dataset has no shadows, which is the case it exists for.
 
 Against the vision-language model (`eval/results_vlm.md`), on element counts
-for 6 photographed sketches: the classical pipeline is off by 7% of elements,
-the model by 57%. Read the caveat in that file first - the model is asked to
-write a polished page, so merging three sketched lines into one paragraph is
-it doing its job. The gap shows the classical pipeline is more *faithful and
-predictable*, not that it makes a better web page.
+for 6 photographed sketches: the classical pipeline was off by 7% of elements,
+the model by 57%. Two caveats, both spelled out in that file. The model is
+asked to write a polished page, so merging three sketched lines into one
+paragraph is it doing its job; the gap shows the classical pipeline is more
+*faithful and predictable*, not that it makes a better web page. And that
+table predates the current dataset render - the provider was unavailable when
+it was last re-run.
 
-**Limits.** The dataset is synthetic: clean strokes, one layout family, no
-shadows or creases. Scores on real photographs will be lower, and that
-measurement has not been done. The warp also does not recover the page's true
-aspect ratio.
+**Limits.**
+
+- The dataset is synthetic: clean strokes, one layout family, no shadows or
+  creases. Scores on real photographs will be lower, and that has not been
+  measured.
+- The simulated camera satisfies the pinhole model's assumptions exactly. A
+  real phone has lens distortion, and a cropped photo moves the principal
+  point off centre; both will cost accuracy in the proportion estimate.
+- Strokes that touch merge into one contour, so a line drawn into a box is
+  read as part of it.
 
 ### Tests
 

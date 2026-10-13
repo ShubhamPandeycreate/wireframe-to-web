@@ -14,6 +14,7 @@ as element-count agreement, not as precision.
 import argparse
 import asyncio
 import base64
+import hashlib
 import json
 import re
 from collections import defaultdict
@@ -74,9 +75,17 @@ def truth_counts(sample: str) -> dict:
 
 
 async def generate_with_gemini(sample: str, image_bytes: bytes):
-    """Return (html, failed). Successful output is cached; failures are not."""
+    """Return (html, failed). Successful output is cached; failures are not.
+
+    The cache is tied to the photo's bytes, not just the sketch's name. When
+    the dataset is regenerated the photo changes, and reusing the old output
+    would compare the detector on one image against the model on another.
+    """
     cached = CACHE / f"{sample}.html"
-    if cached.exists():
+    index_path = CACHE / "index.json"
+    index = json.loads(index_path.read_text()) if index_path.exists() else {}
+    digest = hashlib.sha256(image_bytes).hexdigest()
+    if cached.exists() and index.get(sample) == digest:
         return cached.read_text(encoding="utf-8"), False
 
     data_url = "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode()
@@ -89,6 +98,8 @@ async def generate_with_gemini(sample: str, image_bytes: bytes):
         return html, True
     CACHE.mkdir(exist_ok=True)
     cached.write_text(html, encoding="utf-8")
+    index[sample] = digest
+    index_path.write_text(json.dumps(index, indent=1))
     return html, False
 
 
@@ -151,6 +162,10 @@ async def main():
         print(f"  elements={sum(truth.values())} cv_error={cv_error} vlm_error={vlm_error}")
 
     scored = [r for r in rows if r[3] is not None]
+    if not scored:
+        # A provider outage is not a result. Leave the last real table alone.
+        print("\nevery call failed; results_vlm.md was left unchanged")
+        return
     out = [
         "# Classical pipeline vs vision-language model",
         "",

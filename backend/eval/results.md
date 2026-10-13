@@ -7,11 +7,11 @@ Classical pipeline on the **test** split: 30 labelled sketches, matched at IoU >
 | Pipeline | Precision | Recall | F1 | mean IoU |
 |---|---:|---:|---:|---:|
 | Flat sketch, full pipeline | 1.000 | 1.000 | 1.000 | 0.963 |
-| Photo, full pipeline | 0.951 | 0.951 | 0.951 | 0.890 |
-| Photo, no perspective correction | 0.595 | 0.595 | 0.595 | 0.934 |
-| Photo, Otsu instead of adaptive threshold | 0.973 | 0.973 | 0.973 | 0.891 |
-| Photo, plus 3x3 median denoise | 0.957 | 0.957 | 0.957 | 0.891 |
-| Photo, plus morphological closing of the ink | 0.881 | 0.881 | 0.881 | 0.792 |
+| Photo, full pipeline | 0.986 | 0.986 | 0.986 | 0.907 |
+| Photo, no perspective correction | 0.665 | 0.684 | 0.674 | 0.909 |
+| Photo, Otsu instead of adaptive threshold | 0.994 | 0.994 | 0.994 | 0.908 |
+| Photo, plus 3x3 median denoise | 0.987 | 0.987 | 0.987 | 0.907 |
+| Photo, plus morphological closing of the ink | 0.965 | 0.965 | 0.965 | 0.798 |
 
 ## Flat sketch, full pipeline
 
@@ -32,70 +32,70 @@ Classical pipeline on the **test** split: 30 labelled sketches, matched at IoU >
 | Class | GT | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | nav | 30 | 30 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| heading | 60 | 38 | 0 | 22 | 1.000 | 0.633 | 0.776 |
-| text | 284 | 284 | 22 | 0 | 0.928 | 1.000 | 0.963 |
-| button | 72 | 65 | 2 | 7 | 0.970 | 0.903 | 0.935 |
-| input | 24 | 24 | 7 | 0 | 0.774 | 1.000 | 0.873 |
+| heading | 60 | 51 | 0 | 9 | 1.000 | 0.850 | 0.919 |
+| text | 284 | 284 | 9 | 0 | 0.969 | 1.000 | 0.984 |
+| button | 72 | 72 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| input | 24 | 24 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | image | 18 | 18 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | card | 81 | 81 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| avatar | 60 | 58 | 0 | 2 | 1.000 | 0.967 | 0.983 |
-| **overall** | | | | | **0.951** | **0.951** | **0.951** |
+| avatar | 60 | 60 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| **overall** | | | | | **0.986** | **0.986** | **0.986** |
 
 ## Photo, no perspective correction
 
 | Class | GT | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| nav | 30 | 20 | 0 | 10 | 1.000 | 0.667 | 0.800 |
-| heading | 60 | 2 | 2 | 58 | 0.500 | 0.033 | 0.062 |
-| text | 284 | 115 | 6 | 169 | 0.950 | 0.405 | 0.568 |
-| button | 72 | 72 | 4 | 0 | 0.947 | 1.000 | 0.973 |
-| input | 24 | 23 | 229 | 1 | 0.091 | 0.958 | 0.167 |
-| image | 18 | 4 | 0 | 14 | 1.000 | 0.222 | 0.364 |
-| card | 81 | 81 | 14 | 0 | 0.853 | 1.000 | 0.920 |
-| avatar | 60 | 57 | 0 | 3 | 1.000 | 0.950 | 0.974 |
-| **overall** | | | | | **0.595** | **0.595** | **0.595** |
+| nav | 30 | 11 | 0 | 19 | 1.000 | 0.367 | 0.537 |
+| heading | 60 | 3 | 13 | 57 | 0.188 | 0.050 | 0.079 |
+| text | 284 | 177 | 10 | 107 | 0.947 | 0.623 | 0.752 |
+| button | 72 | 72 | 11 | 0 | 0.867 | 1.000 | 0.929 |
+| input | 24 | 18 | 158 | 6 | 0.102 | 0.750 | 0.180 |
+| image | 18 | 8 | 0 | 10 | 1.000 | 0.444 | 0.615 |
+| card | 81 | 81 | 19 | 0 | 0.810 | 1.000 | 0.895 |
+| avatar | 60 | 60 | 6 | 0 | 0.909 | 1.000 | 0.952 |
+| **overall** | | | | | **0.665** | **0.684** | **0.674** |
 
 ## Photo, Otsu instead of adaptive threshold
 
 | Class | GT | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | nav | 30 | 30 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| heading | 60 | 51 | 0 | 9 | 1.000 | 0.850 | 0.919 |
-| text | 284 | 284 | 9 | 0 | 0.969 | 1.000 | 0.984 |
-| button | 72 | 65 | 1 | 7 | 0.985 | 0.903 | 0.942 |
-| input | 24 | 24 | 7 | 0 | 0.774 | 1.000 | 0.873 |
+| heading | 60 | 56 | 0 | 4 | 1.000 | 0.933 | 0.966 |
+| text | 284 | 284 | 4 | 0 | 0.986 | 1.000 | 0.993 |
+| button | 72 | 72 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| input | 24 | 24 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | image | 18 | 18 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | card | 81 | 81 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| avatar | 60 | 59 | 0 | 1 | 1.000 | 0.983 | 0.992 |
-| **overall** | | | | | **0.973** | **0.973** | **0.973** |
+| avatar | 60 | 60 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| **overall** | | | | | **0.994** | **0.994** | **0.994** |
 
 ## Photo, plus 3x3 median denoise
 
 | Class | GT | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | nav | 30 | 30 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| heading | 60 | 40 | 0 | 20 | 1.000 | 0.667 | 0.800 |
-| text | 284 | 284 | 20 | 0 | 0.934 | 1.000 | 0.966 |
-| button | 72 | 65 | 0 | 7 | 1.000 | 0.903 | 0.949 |
-| input | 24 | 24 | 7 | 0 | 0.774 | 1.000 | 0.873 |
+| heading | 60 | 52 | 0 | 8 | 1.000 | 0.867 | 0.929 |
+| text | 284 | 284 | 8 | 0 | 0.973 | 1.000 | 0.986 |
+| button | 72 | 72 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| input | 24 | 24 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | image | 18 | 18 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | card | 81 | 81 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | avatar | 60 | 60 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| **overall** | | | | | **0.957** | **0.957** | **0.957** |
+| **overall** | | | | | **0.987** | **0.987** | **0.987** |
 
 ## Photo, plus morphological closing of the ink
 
 | Class | GT | TP | FP | FN | Precision | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | nav | 30 | 30 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| heading | 60 | 38 | 0 | 22 | 1.000 | 0.633 | 0.776 |
-| text | 284 | 240 | 66 | 44 | 0.784 | 0.845 | 0.814 |
-| button | 72 | 65 | 2 | 7 | 0.970 | 0.903 | 0.935 |
-| input | 24 | 24 | 7 | 0 | 0.774 | 1.000 | 0.873 |
+| heading | 60 | 51 | 0 | 9 | 1.000 | 0.850 | 0.919 |
+| text | 284 | 271 | 22 | 13 | 0.925 | 0.954 | 0.939 |
+| button | 72 | 72 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| input | 24 | 24 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | image | 18 | 18 | 0 | 0 | 1.000 | 1.000 | 1.000 |
 | card | 81 | 81 | 0 | 0 | 1.000 | 1.000 | 1.000 |
-| avatar | 60 | 58 | 0 | 2 | 1.000 | 0.967 | 0.983 |
-| **overall** | | | | | **0.881** | **0.881** | **0.881** |
+| avatar | 60 | 60 | 0 | 0 | 1.000 | 1.000 | 1.000 |
+| **overall** | | | | | **0.965** | **0.965** | **0.965** |
 
 ## Confusion for the flat condition
 
@@ -103,3 +103,12 @@ What the detector produced where it missed a labelled element.
 
 | Ground truth | Predicted | Count |
 |---|---|---:|
+
+## Aspect ratio recovery
+
+The sheet was found in 30 of 30 photographs. Its true width / height is 1.000; the error is the absolute difference from that.
+
+| Estimate | Mean error | 95th percentile | Worst |
+|---|---:|---:|---:|
+| Side lengths of the quadrilateral | 0.070 | 0.192 | 0.234 |
+| Pinhole model (used by the pipeline) | 0.001 | 0.002 | 0.003 |

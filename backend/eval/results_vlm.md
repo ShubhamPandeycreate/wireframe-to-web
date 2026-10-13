@@ -2,6 +2,15 @@
 
 Element-count agreement on 6 photographed sketches from the test split (0 excluded for provider failures).
 
+> **Which photos this was measured on.** These numbers are from commit
+> `e4c13bc`: the same six sketches, but an earlier render of their photographs
+> and an earlier version of the classical pipeline. The dataset has since been
+> re-rendered with a pinhole camera and the binarisation fixed, both of which
+> improved the classical side (see `results.md`). Re-running this comparison on
+> the current photographs was attempted on 13 October 2026 and every call
+> failed with 503/504 from the provider, so the table below was kept rather
+> than replaced with nothing. `python -m eval.vlm_baseline` regenerates it.
+
 ## Read this before the numbers
 
 This table measures **literal fidelity to the sketch**: does the output contain the same number of each element as was drawn. That is the classical pipeline's entire job, and it is *not* the model's.

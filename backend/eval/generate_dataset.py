@@ -167,18 +167,49 @@ def compose(rng: random.Random) -> Sketcher:
     return s
 
 
+def camera_view(rng: random.Random, width: int, height: int) -> np.ndarray:
+    """Where the sheet's corners land in a photo taken by a pinhole camera.
+
+    The sheet is tilted in 3D and projected with square pixels and the
+    principal point at the image centre, as a phone camera has. Nudging four
+    corners at random would also give a homography, but not necessarily one any
+    such camera could produce, and the aspect-ratio recovery is only meaningful
+    against views that could really occur.
+    """
+    pitch = math.radians(rng.uniform(8, 32)) * rng.choice([-1, 1])
+    yaw = math.radians(rng.uniform(4, 24)) * rng.choice([-1, 1])
+    roll = math.radians(rng.uniform(-6, 6))
+    focal = rng.uniform(0.9, 1.3) * width
+
+    cx, sx = math.cos(pitch), math.sin(pitch)
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    cz, sz = math.cos(roll), math.sin(roll)
+    rotation = (
+        np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+        @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+        @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+    )
+    # A unit square sheet, corners in the order tl, tr, br, bl.
+    sheet = np.array([[-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0]])
+    points = sheet @ rotation.T
+
+    # Step the camera back until the whole sheet is in frame with a margin.
+    distance = 1.2 * focal / min(width, height)
+    while True:
+        z = points[:, 2] + distance
+        u = focal * points[:, 0] / z + width / 2
+        v = focal * points[:, 1] / z + height / 2
+        if u.min() > 50 and u.max() < width - 50 and v.min() > 50 and v.max() < height - 50:
+            return np.float32(np.stack([u, v], axis=1))
+        distance *= 1.05
+
+
 def photograph(sketch: np.ndarray, truth: list[dict], rng: random.Random):
     """Render the sketch as a phone photo and warp the ground truth with it."""
     W, H = 1500, 1200
     desk = np.full((H, W, 3), (118, 126, 140), np.uint8)
 
-    margin = 150
-    corners = np.float32([
-        [margin + rng.randint(0, 110), margin - 40 + rng.randint(0, 90)],
-        [W - margin - rng.randint(0, 110), margin + rng.randint(0, 130)],
-        [W - margin - rng.randint(0, 160), H - margin + rng.randint(-40, 40)],
-        [margin + rng.randint(0, 90), H - margin - rng.randint(0, 140)],
-    ])
+    corners = camera_view(rng, W, H)
     src = np.float32([[0, 0], [CANVAS, 0], [CANVAS, CANVAS], [0, CANVAS]])
     matrix = cv2.getPerspectiveTransform(src, corners)
     photo = cv2.warpPerspective(
