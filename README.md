@@ -6,18 +6,27 @@
 
 ## Overview
 
+> Presenting this? `DEMO.md` is a six-minute walkthrough.
+
 This project is an AI-powered UI prototyping system designed to bridge the gap between hand-drawn sketches and working frontend code. Users can sketch wireframes on a digital canvas or snap/upload photos of real paper drawings. The platform streams modern, semantic Tailwind CSS components in seconds, renders them in an isolated sandboxed iframe, and allows iterative conversational refinement.
 
 ### Key Features
-- **Interactive Sketch Studio**: Freehand drawing pad with undo/redo, brush size/eraser, high-contrast 1024x1024 export, and quick-load UI wireframe presets.
-- **Paper Wireframe Ingestion**: Drag-and-drop photo upload or direct webcam capture for physical paper sketches.
-- **Dual AI Engine Strategy**:
-  - **Primary (Cloud)**: **Gemini 3.8 Flash** via Google GenAI SDK for low-latency (~1-2s) real-time streaming, falling back to `gemini-3.5-flash`.
-  - **Fallback (Local GPU)**: **Qwen3-VL** (`qwen3-vl:2b` by default; any pulled `*-vl` model is used if that one is absent) running locally via **Ollama** for 100% offline resilience and zero API dependency during presentations.
-- **Server-Sent Events (SSE) Streaming**: Real-time token streaming direct to code view and preview renderer.
-- **Live Code Editor & Sandboxed Preview**: Syntax-highlighted code viewer with instant HTML copy/download, alongside an isolated iframe with debounced Tailwind CSS CDN rendering.
-- **Multi-Turn Conversational Refinement**: Chat-based styling modifications ("Make it dark mode", "Change button to green", "Add a pricing card").
-- **Responsive Viewport Controls**: Instant desktop, tablet (768px), and mobile (375px) preview switches.
+- **Three engines, one sketch**: the same drawing can be turned into a page by
+  a classical computer-vision pipeline, a cloud vision model, or a local one.
+  - **Classical CV**: OpenCV only. No model, no network, about half a second,
+    and the same sketch always gives the same page.
+  - **Cloud**: Gemini Flash, with a chain of fallback models and then
+    OpenRouter and Grok behind it.
+  - **Local**: a vision model under Ollama (`qwen2.5vl:7b`), for when there is
+    no internet. It is given the classical detector's reading of the layout to
+    work from.
+- **Interactive Sketch Studio**: Freehand drawing pad with undo/redo, brush size/eraser, and quick-load wireframe presets.
+- **Paper Wireframe Ingestion**: Upload or photograph a sketch on paper. The photo is found in the frame, flattened to its true proportions and cleaned before use.
+- **CV Pipeline view**: every intermediate image of the classical pipeline, from the photo to the labelled detections.
+- **Live streaming preview**: output streams into an origin-isolated iframe, with desktop, tablet (768px) and mobile (375px) widths.
+- **Conversational refinement**: "make it dark", "add a pricing card" (cloud and local engines).
+- **Every page carries an image and a footer**, whichever engine made it.
+- **Measured**: a labelled dataset and scoring harness for the detector (`backend/eval/`).
 
 ---
 
@@ -73,32 +82,42 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 .
 ├── backend/
 │   ├── app/
-│   │   ├── main.py               # FastAPI entry point, CORS, SSE streaming route
-│   │   ├── config.py             # Environment variables, engine toggle (gemini / ollama)
+│   │   ├── main.py                 # FastAPI routes: status, generate (SSE), preprocess, pipeline
+│   │   ├── config.py               # Settings from backend/.env
 │   │   ├── services/
-│   │   │   ├── gemini_service.py # Gemini Flash multimodal streaming handler   
-│   │   │   ├── ollama_service.py # Local Ollama client (backup engine)
-│   │   │   └── prompts.py        # System prompts and wireframe translation rules
-│   │   └── schemas/
-│   │       └── payload.py        # Pydantic models (GenerateRequest, ChatMessage)
+│   │   │   ├── preprocess.py       # Find the sheet, flatten it, threshold to strokes
+│   │   │   ├── detect.py           # Contours to a tree of wireframe elements
+│   │   │   ├── emit.py             # Element tree to Tailwind HTML, and to a text outline
+│   │   │   ├── cv_service.py       # The classical engine: preprocess, detect, emit
+│   │   │   ├── debug_view.py       # Every pipeline stage as an image
+│   │   │   ├── gemini_service.py   # Cloud engine and its chain of models
+│   │   │   ├── fallback_service.py # OpenRouter and Grok, tried after Gemini
+│   │   │   ├── ollama_service.py   # Local engine
+│   │   │   └── prompts.py          # Notation guide and output rules for the models
+│   │   └── schemas/payload.py      # Request and response models
+│   ├── eval/                       # Dataset generator, scoring harness, results
+│   ├── tests/                      # unittest suites
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── Canvas.jsx        # Freehand sketch pad with undo, redo, and clear
-│   │   │   ├── Preview.jsx       # Sandboxed iframe embedding Tailwind CSS CDN
-│   │   │   ├── CodeView.jsx      # Read-only syntax-highlighted code editor
-│   │   │   ├── ChatBar.jsx       # Natural language refinement input panel
-│   │   │   ├── UploadModal.jsx   # Paper wireframe photo upload and webcam capture
-│   │   │   └── LegendModal.jsx   # Visual cheat sheet of supported wireframe symbols
-│   │   ├── hooks/
-│   │   │   └── useGenerator.js   # SSE stream listener, state machine, and error handling
-│   │   ├── App.jsx               # Main split-pane application shell
-│   │   └── index.css
-│   ├── package.json
-│   └── vite.config.js
-├── implementation_plan.md        # Detailed engineering and timeline specification
+│   │   │   ├── Canvas.jsx          # Sketch pad, presets
+│   │   │   ├── UploadModal.jsx     # Photo upload, webcam, cleanup preview
+│   │   │   ├── Preview.jsx         # Sandboxed live preview
+│   │   │   ├── CodeView.jsx        # Generated HTML, copy and download
+│   │   │   ├── PipelineView.jsx    # CV pipeline stages
+│   │   │   ├── ChatBar.jsx         # Refinement input
+│   │   │   └── LegendModal.jsx     # Notation cheat sheet
+│   │   ├── hooks/useGenerator.js   # SSE client and generation state
+│   │   ├── lib/                    # Output sanitiser, document shells, image helpers
+│   │   └── App.jsx
+│   └── package.json
+├── start.bat                       # One-click launcher (Windows)
+├── DEMO.md                         # A walkthrough for presenting the project
+├── sample-photo.jpg                # A photographed sketch to try the upload with
+├── test-wireframe.png              # A hand-drawn sketch
+├── PROPOSED_CHANGES.pdf            # Change report
 └── README.md
 ```
 
@@ -157,24 +176,37 @@ npm install
 npm run dev
 ```
 
-### Cloud Fallbacks
+### Cloud Engine and Fallbacks
 
-When Gemini cannot answer - overloaded, timed out, or no key set - the request
-moves on to other cloud providers, in this order, before any error is shown:
+The cloud engine tries providers in this order and stops at the first that
+answers:
 
-1. Gemini `GEMINI_MODEL`, then `GEMINI_FALLBACK_MODEL`
-2. OpenRouter `OPENROUTER_MODEL` (default `google/gemma-4-31b-it:free`)
-3. Grok `XAI_MODEL` (default `grok-4.7`)
+1. Gemini `GEMINI_MODEL`
+2. each model in `GEMINI_FALLBACK_MODEL` (comma-separated)
+3. OpenRouter `OPENROUTER_MODEL` (default `google/gemma-4-31b-it:free`)
+4. Grok `XAI_MODEL` (default `grok-4.7`)
 
-A provider is skipped unless its key is set in `backend/.env`
-(`OPENROUTER_API_KEY`, `XAI_API_KEY`), and a model must accept image input. A
-fallback only starts if nothing has reached the browser yet: once part of a
-page has streamed, a second model would begin it again from the top. If every
-provider fails, the error card lists each one tried and why.
+**The free Gemini tier allows 20 requests a day per model.** That is the limit
+that matters for a demo: twenty generations and a model refuses until the next
+day. Each model has its own allowance and a refusal comes back in about a
+second, so the default fallback list has three more models, two of them Lite
+models on separate capacity. Usage is shown at https://ai.dev/rate-limit.
 
-Tip: `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` is worth setting. The Lite
-tier runs on separate capacity and has stayed up while the main Flash models
-were returning 503.
+OpenRouter and Grok are skipped unless `OPENROUTER_API_KEY` / `XAI_API_KEY` are
+set in `backend/.env`, and their models must accept image input. A fallback
+only starts if nothing has reached the browser yet; once part of a page has
+streamed, a second model would begin it again, so that case is reported as an
+error and what arrived is kept. If every provider fails, the error card lists
+each one tried and why.
+
+### Local Engine
+
+Any vision model pulled into Ollama works; `OLLAMA_MODEL` picks one, and if it
+is not pulled the service falls back to `qwen2.5vl`, then any other vision
+model. Small local models read structure poorly, so the request includes the
+classical detector's outline of the sketch ("a form in a centred card: a
+title, 2 labelled input fields, a full-width submit button"). With it the
+sign-in preset becomes a form; without it, two buttons.
 
 ### Paper Photo Cleanup
 
@@ -228,6 +260,19 @@ depths yields one contour per drawn shape, because an outline produces both the
 outside of its stroke and the hole it encloses. Siblings that overlap
 vertically become a row, and a row of cards becomes a responsive grid. The
 result is emitted as Tailwind deterministically, in about half a second.
+
+Layout comes from geometry too: a picture beside a stack of lines becomes two
+columns; a box holding stacked fields is a form whose last field is the submit
+button; several lines above a button in a card make a priced plan; something
+drawn in the middle is centred.
+
+It is also built to survive what people upload. White-on-black is inverted,
+faint notebook rules are dropped, transparent backgrounds are flattened, small
+images are enlarged, a line drawn into a box is separated from it, and an image
+with hundreds of shapes - a photograph, a texture - is refused in a couple of
+seconds rather than processed. Of fifteen variations on one sketch (blue pen,
+faint pencil, ruled paper, a shadow across the photo, 200px, 4000px and so on)
+thirteen are read exactly.
 
 The **CV Pipeline** tab shows every intermediate image for the sketch last
 generated from - input, edge map, page outline, flattened sheet, binarised
@@ -299,8 +344,12 @@ it was last re-run.
 - The simulated camera satisfies the pinhole model's assumptions exactly. A
   real phone has lens distortion, and a cropped photo moves the principal
   point off centre; both will cost accuracy in the proportion estimate.
-- Strokes that touch merge into one contour, so a line drawn into a box is
-  read as part of it.
+- A sketch drawn sideways is not read, and neither is one drawn very small on
+  a large canvas.
+- A line that runs into a box is separated from it, but strokes that overlap
+  in more tangled ways still merge into one shape.
+- A wide button and an input field are the same shape. Inside a form the last
+  field is taken to be the button; elsewhere it stays an input.
 
 ### Tests
 
