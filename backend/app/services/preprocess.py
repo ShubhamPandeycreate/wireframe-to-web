@@ -28,6 +28,17 @@ MIN_PAGE_AREA_RATIO = 0.25
 # a no-op, and reporting it as a detected page would be a lie to the user.
 MAX_PAGE_AREA_RATIO = 0.95
 
+# Mean grey levels a sheet must differ from its surroundings by, out of 255.
+PAGE_CONTRAST = 25
+
+# How far from paper towards the darkest strokes a pixel must be to count as
+# ink, as a fraction of that range.
+INK_CONTRAST = 0.30
+
+# Inputs smaller than this are enlarged first: at 200px a pen stroke is under a
+# pixel wide and outlines break apart.
+MIN_WORKING_EDGE = 1000
+
 
 def order_corners(pts: np.ndarray) -> np.ndarray:
     """Order 4 points as top-left, top-right, bottom-right, bottom-left.
@@ -68,9 +79,25 @@ def find_page_quad(gray: np.ndarray):
         if area > frame_area * MAX_PAGE_AREA_RATIO:
             continue
         approx = cv2.approxPolyDP(contour, 0.02 * cv2.arcLength(contour, True), True)
-        if len(approx) == 4 and cv2.isContourConvex(approx):
+        if len(approx) == 4 and cv2.isContourConvex(approx) and _stands_out(gray, approx):
             return order_corners(approx)
     return None
+
+
+def _stands_out(gray: np.ndarray, quad: np.ndarray) -> bool:
+    """True when the region is a different brightness from its surroundings.
+
+    Paper on a desk is; a large box drawn on a white canvas is not. Without
+    this a login form's own outline was taken for the sheet and "flattened",
+    which threw the form's border away and stretched what was inside it.
+    """
+    inside = np.zeros(gray.shape, np.uint8)
+    cv2.fillConvexPoly(inside, quad.reshape(-1, 2).astype(np.int32), 255)
+    outside = cv2.bitwise_not(inside)
+    if not outside.any():
+        return False
+    difference = abs(float(cv2.mean(gray, inside)[0]) - float(cv2.mean(gray, outside)[0]))
+    return difference >= PAGE_CONTRAST
 
 
 # A focal length outside this range, as a multiple of the image's long edge, is
@@ -174,6 +201,10 @@ def binarize_strokes(
     by the detector's own size floor, so nothing is lost by skipping them here.
     Both stay available so the evaluation can keep showing what they cost.
     """
+    # Chalk on a blackboard, or a dark-mode screenshot: make it ink on paper.
+    if np.median(gray) < 128:
+        gray = cv2.bitwise_not(gray)
+
     # Flatten the lighting gradient first so thresholding sees even paper.
     background = cv2.medianBlur(gray, 51)
     normalized = cv2.divide(gray, background, scale=255)
@@ -188,6 +219,17 @@ def binarize_strokes(
             normalized, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
         )[1]
 
+    # Keep a mark only where it sits against clearly dark ink. A local threshold
+    # alone also fires on anything slightly darker than its neighbourhood, which
+    # turned the printed rules of notebook paper into a hundred lines of "text".
+    # Cutting every faint pixel instead thins blurred strokes unevenly, so the
+    # test is applied to a stroke's core and its fringe is kept with it.
+    # Relative to the darkest ink, so faint pencil still counts.
+    darkest = float(np.percentile(normalized, 1))
+    core = (normalized < 255 - INK_CONTRAST * (255 - darkest)).astype(np.uint8)
+    near_core = cv2.dilate(core, np.ones((5, 5), np.uint8))
+    binary[near_core == 0] = 255
+
     if denoise:
         binary = cv2.medianBlur(binary, 3)  # drop paper grain
     if close:
@@ -201,13 +243,26 @@ def binarize_strokes(
 
 
 def load_working_image(image_bytes: bytes) -> np.ndarray:
-    """Decode an upload and bring it down to the working resolution."""
-    image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+    """Decode an upload and bring it to the working resolution."""
+    image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_UNCHANGED)
     if image is None:
         raise ValueError("Image could not be decoded")
-    scale = WORKING_EDGE / max(image.shape[:2])
-    if scale < 1:
+    if image.dtype != np.uint8:
+        image = cv2.convertScaleAbs(image, alpha=255.0 / np.iinfo(image.dtype).max)
+    if image.ndim == 2:
+        image = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+    elif image.shape[2] == 4:
+        # A transparent background has no colour of its own; put it on paper.
+        alpha = image[..., 3:4].astype(np.float32) / 255
+        image = (image[..., :3] * alpha + 255 * (1 - alpha)).astype(np.uint8)
+
+    longest = max(image.shape[:2])
+    if longest > WORKING_EDGE:
+        scale = WORKING_EDGE / longest
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    elif longest < MIN_WORKING_EDGE:
+        scale = MIN_WORKING_EDGE / longest
+        image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
     return image
 
 

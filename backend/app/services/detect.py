@@ -35,6 +35,17 @@ DIAGONAL_INK_RATIO = 0.45    # fraction of a diagonal that must be ink
 IMAGE_MIN_SIDE_FRAC = 0.06   # an X in a small box is a letter, not a placeholder
 CIRCULARITY = 0.62
 ROW_OVERLAP = 0.5            # vertical overlap needed to call two boxes a row
+PROTRUSION_FRAC = 0.06       # a shape reaching this far past its box has a line attached
+
+# A wireframe has tens of elements. Hundreds means a photograph or a texture,
+# and nesting that many is quadratic: a noise image took 49 seconds before
+# this ceiling existed.
+MAX_CONTOURS = 20000
+MAX_ELEMENTS = 250
+
+
+class NotASketch(ValueError):
+    """The image is too busy to be a line drawing."""
 
 
 @dataclass
@@ -102,15 +113,22 @@ def _has_crossed_diagonals(ink: np.ndarray, box) -> bool:
 
 
 def _outer_contours(ink: np.ndarray):
-    """Contours at even depth in the hierarchy.
+    """Contours at even depth in the hierarchy, each with the box its holes span.
 
     A drawn outline produces two contours: the outside of the stroke and the
     hole it encloses. Even depths are the outsides, so this yields one contour
-    per drawn shape while still descending into nested boxes.
+    per drawn shape while still descending into nested boxes. The holes are
+    kept as one bounding box: that is the shape's interior, which a line
+    attached to the outside does not change.
     """
     contours, hierarchy = cv2.findContours(ink, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
     if hierarchy is None:
         return []
+    if len(contours) > MAX_CONTOURS:
+        raise NotASketch(
+            "This image is too detailed to be a wireframe. Use a line drawing: "
+            "dark strokes on a plain background."
+        )
     hierarchy = hierarchy[0]
 
     depth = [0] * len(contours)
@@ -120,7 +138,68 @@ def _outer_contours(ink: np.ndarray):
             d += 1
             parent = hierarchy[parent][3]
         depth[i] = d
-    return [c for i, c in enumerate(contours) if depth[i] % 2 == 0]
+
+    interiors: dict = {}
+    for i, contour in enumerate(contours):
+        parent = hierarchy[i][3]
+        if depth[i] % 2 == 1 and parent != -1:
+            x, y, w, h = cv2.boundingRect(contour)
+            if parent in interiors:
+                px0, py0, px1, py1 = interiors[parent]
+                interiors[parent] = (min(px0, x), min(py0, y), max(px1, x + w), max(py1, y + h))
+            else:
+                interiors[parent] = (x, y, x + w, y + h)
+    return [(c, interiors.get(i)) for i, c in enumerate(contours) if depth[i] % 2 == 0]
+
+
+def _as_contour(x0, y0, x1, y1) -> np.ndarray:
+    return np.array([[[x0, y0]], [[x1, y0]], [[x1, y1]], [[x0, y1]]], dtype=np.int32)
+
+
+def _split_attached_lines(contour, interior, ink: np.ndarray, shape) -> list:
+    """Separate a box from a stroke that touches it.
+
+    A line of text drawn up to the edge of a box joins it into one contour,
+    whose bounding box is then neither the box nor the line. The interior is
+    unaffected, so where the outline reaches well beyond it on one side, the
+    box is taken from the interior and whatever ink lies beyond becomes a
+    shape of its own.
+    """
+    if interior is None:
+        return [contour]
+    img_h, img_w = shape
+    x, y, w, h = cv2.boundingRect(contour)
+    ix0, iy0, ix1, iy1 = interior
+    # The interior has to be a box worth the name. A pen line drawn twice has
+    # slivers between its two passes, and those are holes too.
+    if min(ix1 - ix0, iy1 - iy0) < max(img_h, img_w) * MIN_SIDE_FRAC * 2:
+        return [contour]
+    reach = (ix0 - x, iy0 - y, (x + w) - ix1, (y + h) - iy1)       # left, top, right, bottom
+    limits = (img_w * PROTRUSION_FRAC, img_h * PROTRUSION_FRAC) * 2
+    if not any(r > limit for r, limit in zip(reach, limits)):
+        return [contour]
+
+    stroke = max(2, min(r for r in reach if r >= 0) if any(r >= 0 for r in reach) else 2)
+    stroke = min(stroke, 12)
+    bx0, by0 = max(x, ix0 - stroke), max(y, iy0 - stroke)
+    bx1, by1 = min(x + w, ix1 + stroke), min(y + h, iy1 + stroke)
+    parts = [_as_contour(bx0, by0, bx1, by1)]
+
+    own = np.zeros(ink.shape, np.uint8)                 # only this shape's ink
+    cv2.drawContours(own, [contour], -1, 255, -1)
+    own = cv2.bitwise_and(own, ink)
+    own[by0:by1 + 1, bx0:bx1 + 1] = 0
+    for strip in (
+        (x, y, bx0, y + h), (bx1, y, x + w, y + h), (x, y, x + w, by0), (x, by1, x + w, y + h)
+    ):
+        sx0, sy0, sx1, sy1 = strip
+        ys, xs = np.nonzero(own[sy0:sy1, sx0:sx1])
+        if len(xs):
+            parts.append(_as_contour(
+                sx0 + int(xs.min()), sy0 + int(ys.min()), sx0 + int(xs.max()), sy0 + int(ys.max())
+            ))
+            own[sy0:sy1, sx0:sx1] = 0                    # corners belong to one strip only
+    return parts
 
 
 def _classify(contour, ink: np.ndarray, shape) -> Optional[Element]:
@@ -130,6 +209,10 @@ def _classify(contour, ink: np.ndarray, shape) -> Optional[Element]:
     x, y, w, h = cv2.boundingRect(contour)
 
     if max(w, h) < long_edge * MIN_SIDE_FRAC:
+        return None
+
+    # A vertical stroke is a divider or a margin rule, not content.
+    if w < img_w * LINE_THICKNESS_FRAC and h > 3 * w:
         return None
 
     aspect = w / max(h, 1)
@@ -245,10 +328,16 @@ def detect_elements(binary: np.ndarray) -> List[Element]:
     """Cleaned sketch (black strokes on white) in, element tree out."""
     ink = cv2.bitwise_not(binary)
     elements = []
-    for contour in _outer_contours(ink):
-        element = _classify(contour, ink, binary.shape)
-        if element is not None:
-            elements.append(element)
+    for outline, interior in _outer_contours(ink):
+        for contour in _split_attached_lines(outline, interior, ink, binary.shape):
+            element = _classify(contour, ink, binary.shape)
+            if element is not None:
+                elements.append(element)
+    if len(elements) > MAX_ELEMENTS:
+        raise NotASketch(
+            f"Found {len(elements)} shapes, far more than a wireframe has. Use a line "
+            "drawing on a plain background rather than a photograph or textured paper."
+        )
 
     # An image placeholder's X produces contours of its own; drop anything
     # sitting inside one, since the X is notation, not content.

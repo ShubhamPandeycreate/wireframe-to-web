@@ -153,5 +153,46 @@ class TestAspectRatio(unittest.TestCase):
         self.assertAlmostEqual(flat.shape[1] / flat.shape[0], 1.414, delta=0.02)
 
 
+class TestRobustness(unittest.TestCase):
+    def test_a_large_box_on_a_white_canvas_is_not_mistaken_for_the_sheet(self):
+        # A login form's own outline covers enough of the frame to pass as paper.
+        canvas = np.full((1024, 1024), 255, np.uint8)
+        cv2.rectangle(canvas, (280, 180), (740, 840), 0, 4)
+        self.assertIsNone(find_page_quad(canvas))
+
+    def test_white_on_black_is_read_as_ink_on_paper(self):
+        board = np.zeros((600, 600), np.uint8)
+        cv2.rectangle(board, (100, 100), (500, 300), 255, 4)
+        binary = binarize_strokes(board)
+        self.assertGreater((binary == 255).mean(), 0.9)       # mostly paper
+        self.assertEqual(int(binary[100, 300]), 0)            # the stroke is ink
+
+    def test_faint_notebook_rules_are_dropped_and_ink_is_kept(self):
+        paper = np.full((600, 600), 252, np.uint8)
+        for y in range(40, 600, 44):
+            cv2.line(paper, (0, y), (599, y), 203, 1)
+        cv2.rectangle(paper, (100, 100), (500, 300), 25, 4)
+        binary = binarize_strokes(paper)
+        self.assertEqual(int((binary[40, 5:95] == 0).sum()), 0)   # a rule, clear of ink
+        self.assertEqual(int(binary[100, 300]), 0)                # the box edge
+
+    def test_a_tiny_image_is_enlarged_before_processing(self):
+        from app.services.preprocess import load_working_image
+
+        small = np.full((200, 200, 3), 255, np.uint8)
+        ok, encoded = cv2.imencode(".png", small)
+        self.assertGreaterEqual(max(load_working_image(encoded.tobytes()).shape[:2]), 1000)
+
+    def test_a_transparent_background_becomes_white_paper(self):
+        from app.services.preprocess import load_working_image
+
+        rgba = np.zeros((300, 300, 4), np.uint8)            # fully transparent, black beneath
+        cv2.line(rgba, (50, 150), (250, 150), (0, 0, 0, 255), 5)
+        ok, encoded = cv2.imencode(".png", rgba)
+        image = load_working_image(encoded.tobytes())
+        self.assertEqual(image.shape[2], 3)
+        self.assertGreater(int(image[10, 10].min()), 250)   # background is paper
+
+
 if __name__ == "__main__":
     unittest.main()

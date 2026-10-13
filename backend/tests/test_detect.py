@@ -124,7 +124,7 @@ class TestEmit(unittest.TestCase):
         cv2.line(page, (100, 430), (600, 430), 0, 5)
         html = render(page)
         self.assertIn("<nav", html)
-        self.assertIn("<h2", html)
+        self.assertIn("<h1", html)          # the first heading is the page title
         self.assertNotIn("<html", html)
         self.assertEqual(html, render(page))
 
@@ -194,6 +194,86 @@ class TestRealSketchThroughProductionPath(unittest.TestCase):
     def test_only_the_two_heavy_lines_are_headings(self):
         self.assertEqual(self.counts.get("heading"), 2)
         self.assertEqual(self.counts.get("text"), 15)
+
+
+class TestAwkwardInputs(unittest.TestCase):
+    """Things people actually upload that are not a tidy sketch."""
+
+    def test_a_line_drawn_into_a_box_is_split_from_it(self):
+        # The SaaS preset does this: its title runs into the hero image.
+        page = blank()
+        cv2.rectangle(page, (560, 220), (940, 540), 0, 4)
+        cv2.line(page, (560, 220), (940, 540), 0, 4)
+        cv2.line(page, (940, 220), (560, 540), 0, 4)
+        cv2.line(page, (100, 260), (600, 260), 0, 4)        # crosses the box edge
+        cv2.line(page, (100, 320), (480, 320), 0, 4)        # for comparison
+        self.assertEqual(sorted(kinds(page)), ["image", "text", "text"])
+
+    def test_a_double_stroked_line_is_not_split_by_its_own_slivers(self):
+        page = blank()
+        cv2.line(page, (100, 300), (700, 300), 0, 3)
+        cv2.line(page, (100, 304), (700, 305), 0, 3)        # second pass, slightly off
+        self.assertEqual(kinds(page), ["text"])
+
+    def test_vertical_strokes_are_ignored(self):
+        page = blank()
+        cv2.line(page, (500, 100), (500, 800), 0, 4)
+        self.assertEqual(kinds(page), [])
+
+    def test_a_photograph_is_refused_quickly_instead_of_hanging(self):
+        import time
+
+        from app.services.detect import NotASketch
+
+        noise = np.random.default_rng(0).integers(0, 255, (800, 800), dtype=np.uint8)
+        binary = cv2.threshold(noise, 127, 255, cv2.THRESH_BINARY)[1]
+        started = time.time()
+        with self.assertRaises(NotASketch):
+            detect_elements(binary)
+        self.assertLess(time.time() - started, 5)
+
+
+class TestPageLayout(unittest.TestCase):
+    def test_a_picture_beside_a_stack_of_lines_becomes_two_columns(self):
+        page = blank()
+        cv2.rectangle(page, (560, 200), (940, 520), 0, 4)
+        cv2.line(page, (560, 200), (940, 520), 0, 4)
+        cv2.line(page, (940, 200), (560, 520), 0, 4)
+        for y in (240, 300, 360):
+            cv2.line(page, (80, y), (480, y), 0, 4)
+        html = render(page)
+        self.assertIn("md:grid-cols-2", html)
+        # the lines come first in the markup because they were drawn on the left
+        self.assertLess(html.index("<h1"), html.index("<img"))
+
+    def test_the_last_of_three_stacked_fields_is_the_submit_button(self):
+        page = blank()
+        cv2.rectangle(page, (280, 180), (740, 840), 0, 4)
+        for y in (350, 450, 560):
+            cv2.rectangle(page, (330, y), (694, y + 55), 0, 4)
+        html = render(page)
+        self.assertEqual(html.count("<input"), 2)
+        self.assertIn("Sign in</button>", html)
+
+    def test_lines_above_a_button_in_a_card_make_a_priced_plan(self):
+        page = blank()
+        for x in (60, 370, 680):
+            cv2.rectangle(page, (x, 220), (x + 270, 900), 0, 4)
+            for y in (280, 340, 420, 470, 520):
+                cv2.line(page, (x + 30, y), (x + 200, y), 0, 4)
+            cv2.rectangle(page, (x + 30, 780), (x + 240, 840), 0, 4)
+        html = render(page)
+        self.assertEqual(html.count("Choose plan"), 3)
+        self.assertIn("/ month", html)
+        self.assertEqual(html.count("<li"), 9)
+
+    def test_a_title_drawn_in_the_middle_is_centred(self):
+        page = blank()
+        cv2.line(page, (350, 100), (650, 100), 0, 4)
+        cv2.rectangle(page, (60, 300), (460, 700), 0, 4)
+        cv2.rectangle(page, (540, 300), (940, 700), 0, 4)
+        html = render(page)
+        self.assertRegex(html, r"<h1 class=\"[^\"]*text-center")
 
 
 if __name__ == "__main__":
