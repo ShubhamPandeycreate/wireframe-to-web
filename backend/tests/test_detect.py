@@ -136,5 +136,34 @@ class TestEmit(unittest.TestCase):
         self.assertEqual((graph["width"], graph["height"]), (SIZE, SIZE))
 
 
+
+class TestRealSketchThroughProductionPath(unittest.TestCase):
+    """The hand-drawn sample, read the way the engine reads it.
+
+    An earlier check thresholded this file directly and passed, while the
+    engine's own binarisation was fragmenting its thin lines and turning nine
+    of them into headings. This goes through the production path on purpose.
+    """
+
+    def setUp(self):
+        from pathlib import Path
+
+        from app.services.preprocess import enhance_to_binary
+
+        sample = Path(__file__).resolve().parents[2] / "test-wireframe.png"
+        binary, _ = enhance_to_binary(sample.read_bytes())
+        self.counts = scene_graph(binary)["counts"]
+
+    def test_reads_the_layout_that_was_drawn(self):
+        self.assertEqual(self.counts.get("nav"), 1)
+        self.assertEqual(self.counts.get("image"), 1)
+        self.assertEqual(self.counts.get("card"), 3)
+        self.assertEqual(self.counts.get("avatar"), 3)
+
+    def test_only_the_two_heavy_lines_are_headings(self):
+        self.assertEqual(self.counts.get("heading"), 2)
+        self.assertEqual(self.counts.get("text"), 15)
+
+
 if __name__ == "__main__":
     unittest.main()

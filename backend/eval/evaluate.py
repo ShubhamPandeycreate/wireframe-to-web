@@ -218,8 +218,8 @@ CONDITIONS = [
     ("Photo, full pipeline", "photo", {}),
     ("Photo, no perspective correction", "photo", {"warp": False}),
     ("Photo, Otsu instead of adaptive threshold", "photo", {"adaptive": False}),
-    ("Photo, no morphological closing", "photo", {"close": False}),
-    ("Photo, no median denoise", "photo", {"denoise": False}),
+    ("Photo, plus 3x3 median denoise", "photo", {"denoise": True}),
+    ("Photo, plus morphological closing of the ink", "photo", {"close": True}),
 ]
 
 
