@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
-import { sanitizeHtmlStream } from '../lib/sanitizeHtml';
+import { sanitizeHtmlStream, ensureImage } from '../lib/sanitizeHtml';
 
 export function useGenerator() {
   const [code, setCode] = useState('');
@@ -88,7 +88,9 @@ export function useGenerator() {
         }
       }
 
-      const finalCode = sanitizeHtmlStream(accumulatedCode);
+      // Only now that the stream has ended: a page still arriving may yet
+      // bring its own picture.
+      const finalCode = ensureImage(sanitizeHtmlStream(accumulatedCode));
       if (finalCode && finalCode.trim()) {
         setCode(finalCode);
       } else if (!sawError) {

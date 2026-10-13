@@ -78,6 +78,45 @@ def render_error_card(title: str, message: str, action_command: str = "") -> str
     """
 
 
+# Whether to give the model the classical detector's reading of the sketch.
+USE_LAYOUT_HINT = True
+
+
+def layout_hint(image: Optional[str]) -> str:
+    """The detected layout as text, to go with the image; "" if there is none.
+
+    A 7B vision model reads small structure poorly: it turned a sign-in form
+    into two buttons and a pricing table into picture cards. The detector has
+    already measured the layout, so the model is told what it is looking at and
+    left to do what it is good at, which is writing the page.
+    """
+    if not image:
+        return ""
+    try:
+        # Imported here: these pull in OpenCV, which this service otherwise
+        # does not need.
+        from .detect import detect_elements
+        from .emit import describe_layout
+        from .gemini_service import decode_base64_image
+        from .preprocess import enhance_to_binary
+
+        image_bytes, _ = decode_base64_image(image)
+        binary, _ = enhance_to_binary(image_bytes)
+        outline = describe_layout(detect_elements(binary))
+    except Exception:
+        # Not a line drawing, or unreadable: the model works from the image alone.
+        logger.info("No layout hint for this image", exc_info=True)
+        return ""
+    if not outline:
+        return ""
+    return (
+        "\n\nThe sketch has been measured. Its structure, top to bottom, is:\n" + outline
+        + "\n\nBuild that structure in that order. It is the skeleton, not the whole "
+        "page: every other rule still applies, so write full realistic copy, include at "
+        "least one <img> from picsum.photos, and end with a <footer>."
+    )
+
+
 async def stream_ollama(
     image: Optional[str] = None,
     prompt: Optional[str] = None,
@@ -133,6 +172,8 @@ async def stream_ollama(
         # sketch, against 3 of 4 with this.
         sys_prompt = WIREFRAME_SYSTEM_PROMPT
         user_content = prompt or "Convert this wireframe sketch into a complete responsive Tailwind CSS component."
+        if USE_LAYOUT_HINT:
+            user_content += layout_hint(image)
 
     messages.append({"role": "system", "content": sys_prompt})
     if history:

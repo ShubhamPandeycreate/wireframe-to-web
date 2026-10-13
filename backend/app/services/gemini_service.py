@@ -38,6 +38,10 @@ def is_model_availability_error(exc: Exception) -> bool:
                                    "DEADLINE_EXCEEDED"))
 
 
+class StreamCutOff(Exception):
+    """A provider failed after part of the page had already been sent."""
+
+
 def has_gemini_key() -> bool:
     """Whether a usable Gemini key is configured.
 
@@ -178,7 +182,8 @@ async def stream_gemini(
         # Configured model first, then a single stable fallback. A longer chain
         # only multiplies the wait before the user sees why nothing generated.
         candidate_models = []
-        for m in (settings.GEMINI_MODEL, settings.GEMINI_FALLBACK_MODEL):
+        for m in [settings.GEMINI_MODEL, *settings.GEMINI_FALLBACK_MODEL.split(",")]:
+            m = m.strip()
             if m and m not in candidate_models:
                 candidate_models.append(m)
 
@@ -214,8 +219,14 @@ async def stream_gemini(
                     # (bad key, malformed request): stop here.
                     break
 
-        # Gemini could not answer. If nothing has reached the browser yet, the
-        # other cloud providers get a turn before the user sees an error.
+        if sent_any:
+            # Part of a page is already on screen. Appending an error card to it
+            # would corrupt the markup, so this is reported as an error instead
+            # and what arrived is left as it is.
+            raise StreamCutOff(f"The response was cut off. {_plain(errors)}")
+
+        # Gemini could not answer and nothing has reached the browser yet, so
+        # the other cloud providers get a turn before the user sees an error.
         if not sent_any:
             served = False
             async for chunk in stream_fallbacks(errors, **request):
@@ -225,9 +236,19 @@ async def stream_gemini(
                 return
 
         yield _error_card("Generation Error", _describe(errors))
+    except StreamCutOff:
+        raise  # the caller turns this into an error banner, not page content
     except Exception as e_genai:
         logger.exception("Gemini client initialisation failed")
         yield _error_card("Initialization Error", str(e_genai))
+
+
+def _plain(errors: list) -> str:
+    """The failures as one line of text, for the error banner."""
+    return "; ".join(
+        f"{name}: {type(failure).__name__} {str(failure)[:120]}".strip()
+        for name, failure in errors
+    )
 
 
 def _describe(errors: list) -> str:

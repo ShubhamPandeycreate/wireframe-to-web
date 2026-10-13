@@ -22,8 +22,12 @@ export default function PipelineView({ image }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ image }),
     })
-      .then((res) => {
-        if (!res.ok) throw new Error(`Server error: HTTP ${res.status}`);
+      .then(async (res) => {
+        if (!res.ok) {
+          // The backend explains why, e.g. "too detailed to be a wireframe".
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || `Server error: HTTP ${res.status}`);
+        }
         return res.json();
       })
       .then((data) => {

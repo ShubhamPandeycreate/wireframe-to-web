@@ -449,3 +449,112 @@ def render(binary) -> str:
     """Cleaned sketch straight to HTML."""
     roots = detect_elements(binary)
     return emit_html(roots, binary.shape[1])
+
+
+# -- the same reading of the layout, as words --------------------------------
+def _name(element: Element) -> str:
+    """One element as a phrase a language model can act on."""
+    if element.kind != "card":
+        return {
+            "nav": "navigation bar", "heading": "heading", "text": "line of text",
+            "button": "button", "input": "input field", "image": "image", "avatar": "avatar",
+        }[element.kind]
+
+    children = element.children
+    count = lambda kind: sum(1 for c in children if c.kind == kind)  # noqa: E731
+    lines = count("text") + count("heading")
+    inputs = [c for c in children if c.kind == "input"]
+    if len(inputs) >= 2 and _stacked(inputs):
+        fields = len(inputs) - 1 if len(inputs) >= 3 else len(inputs)
+        extra = f", then a row of {count('button')} smaller buttons" if count("button") else ""
+        return (
+            f"a form in a centred card: a title, {fields} labelled input fields, "
+            f"a full-width submit button{extra}"
+        )
+    if lines >= 4 and count("button"):
+        return f"a pricing plan card: plan name, price, {lines - 2} feature lines, a button"
+    parts = []
+    for kind, label in (("image", "image"), ("avatar", "avatar"), ("button", "button"),
+                        ("input", "input field")):
+        if count(kind):
+            parts.append(label if count(kind) == 1 else f"{count(kind)} {label}s")
+    if lines:
+        rest = lines - 1
+        parts.append(
+            "a title" if rest == 0
+            else f"a title and {rest} line{'s' if rest > 1 else ''} of text"
+        )
+    return "a card containing " + ", ".join(parts) if parts else "an empty card"
+
+
+def _summarise(names: List[str]) -> str:
+    """Collapse runs: three 'line of text' in a row become '3 lines of text'."""
+    out, index = [], 0
+    while index < len(names):
+        run = 1
+        while index + run < len(names) and names[index + run] == names[index]:
+            run += 1
+        name = names[index]
+        if run == 1:
+            out.append(name)
+        elif name == "line of text":
+            out.append(f"{run} lines of text")
+        else:
+            out.append(f"{run} {name}s")
+        index += run
+    return ", ".join(out)
+
+
+def _outline_block(children: List[Element]) -> List[str]:
+    if not children:
+        return []
+    found = _find_side_block(children)
+    if found:
+        block, stack = found
+        top = min(e.y for e in stack + [block])
+        used = {id(e) for e in stack + [block]}
+        above = [e for e in children if id(e) not in used and e.y + e.h / 2 < top]
+        below = [e for e in children if id(e) not in used and e.y + e.h / 2 >= top]
+        stack_text = _summarise([_name(e) for e in sorted(stack, key=lambda e: (e.y, e.x))])
+        sides = [f"left: {stack_text}", f"right: {_name(block)}"]
+        if block.x < _bounds(stack).x:
+            sides = [f"left: {_name(block)}", f"right: {stack_text}"]
+        return (
+            _outline_block(above)
+            + [f"two equal columns side by side (grid md:grid-cols-2 gap-10 items-center) - "
+               f"{sides[0]}; {sides[1]}"]
+            + _outline_block(below)
+        )
+
+    lines = []
+    for row in group_rows(children):
+        if len(row) == 1:
+            lines.append(_name(row[0]))
+        elif all(e.kind == "card" for e in row):
+            names = {_name(e) for e in row}
+            each = f", each {names.pop()}" if len(names) == 1 else ""
+            lines.append(f"a row of {len(row)} cards in a grid{each}")
+        else:
+            lines.append("one row: " + _summarise([_name(e) for e in row]))
+    # consecutive single lines of text read better merged
+    merged = []
+    for line in lines:
+        if merged and merged[-1][0] in ("line of text", "heading") and merged[-1][0] == line:
+            merged[-1][1] += 1
+        else:
+            merged.append([line, 1])
+    return [
+        name if count == 1 else (f"{count} lines of text" if name == "line of text" else f"{count} {name}s")
+        for name, count in merged
+    ]
+
+
+def describe_layout(roots: List[Element]) -> str:
+    """The detected layout as a numbered outline, top to bottom.
+
+    Given to the local vision model alongside the image. It reads small
+    structure poorly, and the detector has already measured it.
+    """
+    body = [e for e in roots if e.kind != "nav"]
+    lines = (["navigation bar"] if len(body) != len(roots) else []) + _outline_block(body)
+    return "\n".join(f"{i}. {line}" for i, line in enumerate(lines, 1))

@@ -6,7 +6,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-3.8-flash"
-    GEMINI_FALLBACK_MODEL: str = "gemini-3.5-flash"
+    # Tried in order after GEMINI_MODEL; comma-separated. The free tier allows
+    # 20 requests a day *per model*, so each extra model here is another 20, and
+    # the Lite models run on separate capacity that stays up when Flash is busy.
+    GEMINI_FALLBACK_MODEL: str = "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
     # Per-attempt deadline for a Gemini call, in milliseconds. A multimodal
     # generation routinely runs tens of seconds; the API also refuses anything
     # under 10000 outright.

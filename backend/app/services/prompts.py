@@ -17,7 +17,8 @@ Images (required):
   where WORD is a single lowercase word describing the picture (e.g. workspace, team, mountains) and WIDTH/HEIGHT are pixels, e.g. https://picsum.photos/seed/workspace/1200/800
 - Use a different WORD for each image. Avatars use https://picsum.photos/seed/WORD/96/96 with class "rounded-full".
 - Do NOT use images.unsplash.com photo ids or any other invented image URL: they do not exist and render as broken images.
-- Give every <img> a descriptive alt attribute and the classes "w-full object-cover".
+- Give every <img> a descriptive alt attribute, the classes "w-full object-cover rounded-xl", and an explicit height class (h-48 in a card, h-72 or h-80 for a hero) so no image dominates the page.
+- Text beside an image goes in a two-column grid (grid md:grid-cols-2 gap-10 items-center), never a bare flex row that lets the image squeeze the text.
 
 Level of detail:
 - Keep every sketched element, in the position and order it was drawn. The sketch decides the layout; you supply the substance.

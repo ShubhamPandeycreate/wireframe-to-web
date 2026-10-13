@@ -21,6 +21,7 @@ from .services.ollama_service import stream_ollama, check_ollama_status
 from .services.preprocess import enhance_wireframe
 from .services.cv_service import stream_cv
 from .services.debug_view import pipeline_stages
+from .services.detect import NotASketch
 
 logging.basicConfig(
     level=logging.INFO,
@@ -100,6 +101,8 @@ async def pipeline_view(payload: PreprocessRequest):
     try:
         image_bytes, _ = decode_base64_image(payload.image)
         return pipeline_stages(image_bytes)
+    except NotASketch as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         logger.warning("Pipeline view failed: %s", exc)
         raise HTTPException(
