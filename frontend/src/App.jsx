@@ -12,13 +12,15 @@ import {
 import Canvas from './components/Canvas';
 import Preview from './components/Preview';
 import CodeView from './components/CodeView';
+import PipelineView from './components/PipelineView';
 import ChatBar from './components/ChatBar';
 import UploadModal from './components/UploadModal';
 import LegendModal from './components/LegendModal';
 import { useGenerator } from './hooks/useGenerator';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState('preview'); // 'preview' | 'code'
+  const [activeTab, setActiveTab] = useState('preview'); // 'preview' | 'code' | 'pipeline'
+  const [lastImage, setLastImage] = useState(null); // the sketch last generated from
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isLegendOpen, setIsLegendOpen] = useState(false);
   const [engineStatus, setEngineStatus] = useState(null);
@@ -88,7 +90,10 @@ export default function App() {
       : 'No GEMINI_API_KEY set - generation will serve the built-in demo component';
   };
 
-  const handleGenerateFromImage = (base64Image) => {
+  // `source` is the image before any cleanup: the upload dialog sends a
+  // flattened photo on to generation, but the pipeline view wants the original.
+  const handleGenerateFromImage = (base64Image, source = base64Image) => {
+    setLastImage(source);
     generateFromSketch(base64Image);
   };
 
@@ -224,16 +229,25 @@ export default function App() {
                 <Code className="w-4 h-4" />
                 <span>Tailwind HTML</span>
               </button>
+              <button
+                onClick={() => setActiveTab('pipeline')}
+                className={`px-4 py-2 border-b-2 font-semibold text-xs flex items-center gap-1.5 transition ${
+                  activeTab === 'pipeline'
+                    ? 'border-indigo-500 text-indigo-400'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <ScanEye className="w-4 h-4" />
+                <span>CV Pipeline</span>
+              </button>
             </div>
           </div>
 
           {/* Active Tab View */}
           <div className="flex-1 overflow-hidden">
-            {activeTab === 'preview' ? (
-              <Preview code={code} isStreaming={isStreaming} />
-            ) : (
-              <CodeView code={code} />
-            )}
+            {activeTab === 'preview' && <Preview code={code} isStreaming={isStreaming} />}
+            {activeTab === 'code' && <CodeView code={code} />}
+            {activeTab === 'pipeline' && <PipelineView image={lastImage} />}
           </div>
 
           {/* Bottom Chat Refinement Panel */}

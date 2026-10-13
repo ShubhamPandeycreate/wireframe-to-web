@@ -107,7 +107,9 @@ export default function UploadModal({ isOpen, onClose, onSelectImage }) {
 
   const handleConfirm = () => {
     if (!previewImage) return;
-    onSelectImage(previewImage);
+    // The photo as shot goes along too, so the pipeline view can show the
+    // stages that were applied to it rather than only their result.
+    onSelectImage(previewImage, originalImage || previewImage);
     handleClose();
   };
 

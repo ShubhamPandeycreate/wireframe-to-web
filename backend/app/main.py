@@ -19,6 +19,7 @@ from .services.gemini_service import stream_gemini, has_gemini_key, decode_base6
 from .services.ollama_service import stream_ollama, check_ollama_status
 from .services.preprocess import enhance_wireframe
 from .services.cv_service import stream_cv
+from .services.debug_view import pipeline_stages
 
 logging.basicConfig(
     level=logging.INFO,
@@ -89,6 +90,20 @@ async def preprocess_photo(payload: PreprocessRequest):
         image=f"data:image/png;base64,{encoded}",
         page_detected=page_detected,
     )
+
+
+@app.post("/api/pipeline")
+async def pipeline_view(payload: PreprocessRequest):
+    """Every intermediate image of the classical pipeline, for inspection."""
+    try:
+        image_bytes, _ = decode_base64_image(payload.image)
+        return pipeline_stages(image_bytes)
+    except Exception as exc:
+        logger.warning("Pipeline view failed: %s", exc)
+        raise HTTPException(
+            status_code=400,
+            detail="The image could not be decoded as a valid PNG or JPEG."
+        )
 
 
 async def sse_token_generator(payload: GenerateRequest):
