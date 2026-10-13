@@ -127,7 +127,11 @@ async def stream_ollama(
         sys_prompt = f"{REFINEMENT_SYSTEM_PROMPT}\n\nExisting HTML Code:\n```html\n{current_code}\n```"
         user_content = prompt or "Update and refine the component based on the request."
     else:
-        sys_prompt = "You are an expert frontend developer. Convert the provided wireframe sketch into a modern, responsive Tailwind CSS HTML component. Output ONLY clean HTML markup inside a single root container. Do not output markdown fences or conversational explanations."
+        # The same notation guide the cloud model gets. A one-line instruction
+        # was used here before, which never told the local model what the
+        # symbols mean: it produced a 3-column grid in 0 of 4 runs on the sample
+        # sketch, against 3 of 4 with this.
+        sys_prompt = WIREFRAME_SYSTEM_PROMPT
         user_content = prompt or "Convert this wireframe sketch into a complete responsive Tailwind CSS component."
 
     messages.append({"role": "system", "content": sys_prompt})
@@ -147,7 +151,10 @@ async def stream_ollama(
         "options": {
             "num_ctx": 8192,
             "temperature": 0.2,
-            "repeat_penalty": 1.2,
+            # Off. HTML is repetition by nature, and a penalty on it made the
+            # layout differ run to run and discouraged refinement from
+            # reproducing the code it was asked to edit.
+            "repeat_penalty": 1.0,
         }
     }
 
