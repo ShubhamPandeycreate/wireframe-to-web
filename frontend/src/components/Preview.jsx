@@ -105,9 +105,12 @@ export default function Preview({ code, isStreaming }) {
       </div>
 
       {/* Frame Container */}
-      <div className="flex-1 p-4 bg-slate-950/90 overflow-auto flex justify-center items-start">
+      {/* Children centre themselves with mx-auto rather than justify-center on
+          this container: centring an overflowing flex child pushes its left
+          edge out of reach of the scrollbar. */}
+      <div className="flex-1 p-4 bg-slate-950/90 overflow-auto flex items-start">
         {!code && !isStreaming ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-500">
+          <div className="mx-auto h-full flex flex-col items-center justify-center text-center p-8 text-slate-500">
             <Monitor className="w-12 h-12 mb-3 text-slate-700 stroke-1" />
             <h3 className="text-sm font-semibold text-slate-400">Live Preview Sandbox</h3>
             <p className="text-xs text-slate-500 max-w-sm mt-1">
@@ -116,7 +119,7 @@ export default function Preview({ code, isStreaming }) {
           </div>
         ) : (
           <div
-            className={`h-full ${getViewportWidth()} bg-white rounded-xl shadow-2xl overflow-hidden border border-slate-800 transition-all duration-300 relative`}
+            className={`mx-auto shrink-0 h-full ${getViewportWidth()} bg-white rounded-xl shadow-2xl overflow-hidden border border-slate-800 transition-all duration-300 relative`}
           >
             <iframe
               ref={iframeRef}
