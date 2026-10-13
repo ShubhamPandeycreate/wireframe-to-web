@@ -17,9 +17,18 @@ class Settings(BaseSettings):
     # Cloud fallbacks, tried in this order when Gemini cannot answer. A
     # provider is skipped unless its key is set.
     OPENROUTER_API_KEY: str = ""
-    OPENROUTER_MODEL: str = "google/gemma-4-31b-it:free"
-    XAI_API_KEY: str = ""
-    XAI_MODEL: str = "grok-4.7"
+    # Groq is tried first: seconds, not minutes. It serves no image-reading
+    # model, so it is sent the classical detector's description of the sketch
+    # instead of the picture. Its free limit is 8,000 tokens a minute per model,
+    # about two pages, hence three models.
+    GROQ_API_KEY: str = ""
+    GROQ_MODEL: str = "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"
+    # OpenRouter reads the sketch itself. Named free models first; they are
+    # often throttled, and then its free router takes whatever is available,
+    # which is slow (minutes) but answers.
+    OPENROUTER_MODEL: str = (
+        "google/gemma-4-31b-it:free,google/gemma-4-26b-a4b-it:free,openrouter/free"
+    )
     DEFAULT_ENGINE: str = "gemini"  # "gemini" or "ollama"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen3-vl:2b"

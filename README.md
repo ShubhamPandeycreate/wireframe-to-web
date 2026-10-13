@@ -16,7 +16,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
   - **Classical CV**: OpenCV only. No model, no network, about half a second,
     and the same sketch always gives the same page.
   - **Cloud**: Gemini Flash, with a chain of fallback models and then
-    OpenRouter and Grok behind it.
+    Groq and OpenRouter behind it.
   - **Local**: a vision model under Ollama (`qwen2.5vl:7b`), for when there is
     no internet. It is given the classical detector's reading of the layout to
     work from.
@@ -91,7 +91,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 │   │   │   ├── cv_service.py       # The classical engine: preprocess, detect, emit
 │   │   │   ├── debug_view.py       # Every pipeline stage as an image
 │   │   │   ├── gemini_service.py   # Cloud engine and its chain of models
-│   │   │   ├── fallback_service.py # OpenRouter and Grok, tried after Gemini
+│   │   │   ├── fallback_service.py # Groq and OpenRouter, tried after Gemini
 │   │   │   ├── ollama_service.py   # Local engine
 │   │   │   └── prompts.py          # Notation guide and output rules for the models
 │   │   └── schemas/payload.py      # Request and response models
@@ -183,8 +183,8 @@ answers:
 
 1. Gemini `GEMINI_MODEL`
 2. each model in `GEMINI_FALLBACK_MODEL` (comma-separated)
-3. OpenRouter `OPENROUTER_MODEL` (default `google/gemma-4-31b-it:free`)
-4. Grok `XAI_MODEL` (default `grok-4.7`)
+3. Groq, each model in `GROQ_MODEL`
+4. OpenRouter, each model in `OPENROUTER_MODEL`
 
 **The free Gemini tier allows 20 requests a day per model.** That is the limit
 that matters for a demo: twenty generations and a model refuses until the next
@@ -192,8 +192,13 @@ day. Each model has its own allowance and a refusal comes back in about a
 second, so the default fallback list has three more models, two of them Lite
 models on separate capacity. Usage is shown at https://ai.dev/rate-limit.
 
-OpenRouter and Grok are skipped unless `OPENROUTER_API_KEY` / `XAI_API_KEY` are
-set in `backend/.env`, and their models must accept image input. A fallback
+Groq and OpenRouter are skipped unless `GROQ_API_KEY` / `OPENROUTER_API_KEY` are
+set in `backend/.env`. Groq comes first because it answers in about seven
+seconds. It serves no model that reads images, so it is sent the classical
+detector's description of the sketch in words instead of the picture; a sketch
+the detector cannot read skips it. OpenRouter is sent the sketch itself, but
+its free models are often throttled and took minutes when measured. A reply
+that is not a page (too short, or no markup) counts as a failure. A fallback
 only starts if nothing has reached the browser yet; once part of a page has
 streamed, a second model would begin it again, so that case is reported as an
 error and what arrived is kept. If every provider fails, the error card lists
