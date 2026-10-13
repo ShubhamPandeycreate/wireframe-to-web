@@ -16,6 +16,7 @@ from .schemas.payload import (
     PreprocessResponse,
 )
 from .services.gemini_service import stream_gemini, has_gemini_key, decode_base64_image
+from .services.fallback_service import configured_providers
 from .services.ollama_service import stream_ollama, check_ollama_status
 from .services.preprocess import enhance_wireframe
 from .services.cv_service import stream_cv
@@ -63,7 +64,8 @@ async def get_engine_status():
         ollama_available=ollama_ok,
         ollama_models=models,
         active_engine=settings.DEFAULT_ENGINE,
-        demo_mode=not gemini_ok,
+        # Only a demo if no cloud provider at all can answer.
+        demo_mode=not gemini_ok and not configured_providers(),
     )
 
 

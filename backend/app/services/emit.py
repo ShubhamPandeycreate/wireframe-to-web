@@ -26,10 +26,15 @@ CARD_BODY = [
     "Understand what is happening the moment it happens.",
 ]
 NAV_LINKS = ["Product", "Docs", "Pricing"]
-IMAGE_URL = (
-    "https://images.unsplash.com/photo-1498050108023-c5249f4df085"
-    "?auto=format&fit=crop&w=1200&q=80"
-)
+# Seeded Picsum URLs always resolve and give the same photo for the same word,
+# so the page stays deterministic and never shows a broken image.
+IMAGE_SEEDS = ["workspace", "studio", "skyline", "desk", "garden", "harbour"]
+AVATAR_SEEDS = ["ada", "grace", "alan", "linus", "margaret", "dennis"]
+CARD_LINKS = ["Learn more", "See how it works", "Read the guide"]
+
+
+def _photo(seed: str, width: int, height: int) -> str:
+    return f"https://picsum.photos/seed/{seed}/{width}/{height}"
 
 class _Pool:
     """Hands out copy in order, wrapping around, so output stays deterministic."""
@@ -81,8 +86,9 @@ def _emit_element(element: Element, pool: _Pool, parent_width: int, depth: int) 
         return _emit_nav(pool)
 
     if element.kind == "image":
+        seed = pool.take(IMAGE_SEEDS)
         return (
-            f'{pad}<img src="{IMAGE_URL}" alt="" '
+            f'{pad}<img src="{_photo(seed, 1200, 800)}" alt="Photo: {seed}" '
             f'class="{width} rounded-xl object-cover shadow-sm" />'
         )
 
@@ -109,9 +115,10 @@ def _emit_element(element: Element, pool: _Pool, parent_width: int, depth: int) 
         )
 
     if element.kind == "avatar":
+        seed = pool.take(AVATAR_SEEDS)
         return (
-            f'{pad}<div class="w-12 h-12 rounded-full bg-slate-200 '
-            f'border border-slate-300"></div>'
+            f'{pad}<img src="{_photo(seed, 96, 96)}" alt="Portrait" '
+            f'class="w-12 h-12 rounded-full object-cover border border-slate-200" />'
         )
 
     # A card: a container. Its own children decide what goes inside, except
@@ -128,13 +135,16 @@ def _emit_element(element: Element, pool: _Pool, parent_width: int, depth: int) 
     inner = _emit_children(children, pool, element.w, depth + 1)
     if card_title:
         inner = (card_title + "\n" + inner) if inner.strip() else card_title
-    title = pool.take(CARD_TITLES)
-    body = pool.take(CARD_BODY)
     if not inner.strip():
         inner = (
-            f'{pad}  <h3 class="font-bold text-slate-900">{title}</h3>\n'
-            f'{pad}  <p class="text-sm text-slate-600 mt-2">{body}</p>'
+            f'{pad}  <h3 class="font-bold text-slate-900">{pool.take(CARD_TITLES)}</h3>\n'
+            f'{pad}  <p class="text-sm text-slate-600 mt-2">{pool.take(CARD_BODY)}</p>'
         )
+    # Every card ends on something to click, so it reads as a finished card.
+    inner += (
+        f'\n{pad}  <a href="#" class="mt-auto pt-2 text-sm font-semibold text-slate-900 '
+        f'hover:underline">{pool.take(CARD_LINKS)} &rarr;</a>'
+    )
     return (
         f'{pad}<div class="rounded-2xl border border-slate-200 bg-white p-6 '
         f'shadow-sm flex flex-col gap-3">\n{inner}\n{pad}</div>'
@@ -167,6 +177,21 @@ def _emit_children(children: List[Element], pool: _Pool, parent_width: int, dept
     return "\n".join(blocks)
 
 
+def _emit_footer() -> str:
+    links = "".join(
+        f'\n        <a href="#" class="hover:text-slate-900 transition">{text}</a>'
+        for text in NAV_LINKS + ["Contact"]
+    )
+    return f"""  <footer class="border-t border-slate-200 bg-white">
+    <div class="max-w-6xl mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
+      <span class="font-bold text-slate-900">Acme</span>
+      <div class="flex items-center gap-6">{links}
+      </div>
+      <span>&copy; 2026 Acme, Inc.</span>
+    </div>
+  </footer>"""
+
+
 def emit_html(roots: List[Element], width: int) -> str:
     """Element tree in, a bare Tailwind component out."""
     pool = _Pool()
@@ -175,11 +200,19 @@ def emit_html(roots: List[Element], width: int) -> str:
 
     parts = [_emit_nav(pool)] if nav else []
     inner = _emit_children(body, pool, width, 1)
-    if inner.strip():
-        parts.append(
-            '  <main class="max-w-6xl mx-auto px-6 py-14 flex flex-col gap-8">\n'
-            f"{inner}\n  </main>"
+    if "/1200/800" not in inner:
+        # No image box was drawn (avatars do not count). A page always carries
+        # a picture, so it leads with a banner rather than text and boxes only.
+        banner = (
+            f'    <img src="{_photo(pool.take(IMAGE_SEEDS), 1600, 600)}" alt="Banner photo" '
+            'class="w-full h-64 rounded-2xl object-cover shadow-sm" />'
         )
+        inner = f"{banner}\n{inner}" if inner.strip() else banner
+    parts.append(
+        '  <main class="max-w-6xl mx-auto px-6 py-14 flex flex-col gap-8">\n'
+        f"{inner}\n  </main>"
+    )
+    parts.append(_emit_footer())
 
     return (
         '<div class="min-h-screen bg-slate-50 text-slate-900 font-sans">\n'

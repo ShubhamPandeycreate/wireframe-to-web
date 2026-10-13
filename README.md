@@ -157,6 +157,25 @@ npm install
 npm run dev
 ```
 
+### Cloud Fallbacks
+
+When Gemini cannot answer - overloaded, timed out, or no key set - the request
+moves on to other cloud providers, in this order, before any error is shown:
+
+1. Gemini `GEMINI_MODEL`, then `GEMINI_FALLBACK_MODEL`
+2. OpenRouter `OPENROUTER_MODEL` (default `google/gemma-4-31b-it:free`)
+3. Grok `XAI_MODEL` (default `grok-4.7`)
+
+A provider is skipped unless its key is set in `backend/.env`
+(`OPENROUTER_API_KEY`, `XAI_API_KEY`), and a model must accept image input. A
+fallback only starts if nothing has reached the browser yet: once part of a
+page has streamed, a second model would begin it again from the top. If every
+provider fails, the error card lists each one tried and why.
+
+Tip: `GEMINI_FALLBACK_MODEL=gemini-3.5-flash-lite` is worth setting. The Lite
+tier runs on separate capacity and has stayed up while the main Flash models
+were returning 503.
+
 ### Paper Photo Cleanup
 
 Photos of paper arrive skewed, unevenly lit and surrounded by desk. Before a

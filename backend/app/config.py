@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     # generation routinely runs tens of seconds; the API also refuses anything
     # under 10000 outright.
     GEMINI_TIMEOUT_MS: int = 60000
+    # Cloud fallbacks, tried in this order when Gemini cannot answer. A
+    # provider is skipped unless its key is set.
+    OPENROUTER_API_KEY: str = ""
+    OPENROUTER_MODEL: str = "google/gemma-4-31b-it:free"
+    XAI_API_KEY: str = ""
+    XAI_MODEL: str = "grok-4.7"
     DEFAULT_ENGINE: str = "gemini"  # "gemini" or "ollama"
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "qwen3-vl:2b"

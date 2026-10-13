@@ -128,6 +128,37 @@ class TestEmit(unittest.TestCase):
         self.assertNotIn("<html", html)
         self.assertEqual(html, render(page))
 
+    def test_a_sketch_with_no_image_box_still_gets_a_picture(self):
+        page = blank()
+        cv2.rectangle(page, (50, 40), (950, 120), 0, 3)      # nav only
+        cv2.line(page, (100, 300), (700, 300), 0, 5)
+        html = render(page)
+        self.assertEqual(html.count("<img"), 1)
+        self.assertIn("https://picsum.photos/seed/", html)
+
+    def test_a_drawn_image_box_is_used_instead_of_adding_a_banner(self):
+        page = blank()
+        cv2.rectangle(page, (300, 300), (700, 600), 0, 3)
+        cv2.line(page, (300, 300), (700, 600), 0, 3)
+        cv2.line(page, (700, 300), (300, 600), 0, 3)
+        html = render(page)
+        self.assertEqual(html.count("<img"), 1)
+        self.assertNotIn("Banner photo", html)
+
+    def test_avatars_alone_do_not_count_as_the_pages_picture(self):
+        page = blank()
+        cv2.circle(page, (500, 500), 30, 0, 3)
+        html = render(page)
+        self.assertIn("Banner photo", html)
+
+    def test_page_ends_with_a_footer_and_cards_with_a_link(self):
+        page = blank()
+        for x in (60, 370, 680):
+            cv2.rectangle(page, (x, 400), (x + 260, 700), 0, 3)
+        html = render(page)
+        self.assertEqual(html.count("<footer"), 1)
+        self.assertEqual(html.count("&rarr;</a>"), 3)
+
     def test_scene_graph_reports_counts_and_size(self):
         page = blank()
         cv2.circle(page, (500, 500), 30, 0, 3)
