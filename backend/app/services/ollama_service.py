@@ -24,8 +24,13 @@ def extract_html_markup(text: str) -> str:
             if cleaned.startswith("<") and ("</" in cleaned or cleaned.endswith(">")):
                 return cleaned
 
-    # 2. Match container tag pairs: <div ... </div> or <section ... </section>
-    containers = re.findall(r"(<(?:div|section|nav|header|main|aside|footer)[\s>][\s\S]*?</(?:div|section|nav|header|main|aside|footer)>)", text, re.IGNORECASE)
+    # 2. Match full HTML documents: <!DOCTYPE html> ... </html> or <html ... </html>
+    doc_match = re.search(r"(<!DOCTYPE html[\s\S]*?</html>|<html[\s\S]*?</html>)", text, re.IGNORECASE)
+    if doc_match:
+        return doc_match.group(1).strip()
+
+    # 3. Match container tag pairs: <div ... </div> or <section ... </section>
+    containers = re.findall(r"(<(?:div|section|nav|header|main|aside|footer|body)[\s>][\s\S]*?</(?:div|section|nav|header|main|aside|footer|body)>)", text, re.IGNORECASE)
     if containers:
         longest = max(containers, key=len)
         if len(longest) > 40:
@@ -185,6 +190,17 @@ async def stream_ollama(
         user_msg["images"] = [sanitize_base64_for_ollama(image)]
     messages.append(user_msg)
 
+    # Reasoning models (like qwen3-vl, deepseek-r1) spend their generation tokens
+    # in an extensive chain-of-thought (<think>...</think>) before emitting content,
+    # causing frontend/client streaming timeouts and token exhaustion.
+    # Prefilling an empty thinking block prompts the engine to begin generating
+    # the target HTML component immediately into the content stream.
+    is_reasoning_model = any(
+        k in target_model.lower() for k in ["qwen3", "r1", "reasoning"]
+    )
+    if is_reasoning_model:
+        messages.append({"role": "assistant", "content": "<think>\n</think>\n"})
+
     payload = {
         "model": target_model,
         "messages": messages,
@@ -196,6 +212,7 @@ async def stream_ollama(
             # layout differ run to run and discouraged refinement from
             # reproducing the code it was asked to edit.
             "repeat_penalty": 1.0,
+            "num_predict": 4096,
         }
     }
 
