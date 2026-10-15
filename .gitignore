@@ -26,6 +26,8 @@ ENV/
 .env
 .env.local
 .env.*.local
+*local.bat
+app_manager.py
 
 # Node / Frontend
 node_modules/
