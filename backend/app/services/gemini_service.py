@@ -198,6 +198,9 @@ async def stream_gemini(
             # rules out retrying: a second model would restart the component
             # and the client would splice two different documents together.
             sent_any = False
+            token_buffer: list[str] = []
+            buffer_chars = 0
+            INITIAL_BUFFER_THRESHOLD = 120
             try:
                 response_stream = await client.aio.models.generate_content_stream(
                     model=model_name,
@@ -206,8 +209,24 @@ async def stream_gemini(
                 )
                 async for chunk in response_stream:
                     if chunk.text:
-                        sent_any = True
-                        yield chunk.text
+                        if not sent_any:
+                            token_buffer.append(chunk.text)
+                            buffer_chars += len(chunk.text)
+                            if buffer_chars >= INITIAL_BUFFER_THRESHOLD:
+                                sent_any = True
+                                for b in token_buffer:
+                                    yield b
+                                token_buffer.clear()
+                        else:
+                            yield chunk.text
+
+                # Flush any remaining buffer if stream completed under threshold
+                if not sent_any and token_buffer:
+                    sent_any = True
+                    for b in token_buffer:
+                        yield b
+                    token_buffer.clear()
+
                 return
             except Exception as e_stream:
                 logger.exception(

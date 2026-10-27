@@ -56,3 +56,9 @@ logs/
 #   python -m eval.generate_dataset
 # so the images are not stored. The results and the model outputs are.
 backend/eval/dataset/
+
+
+# Generated OpenCV documentation and generator scripts
+Wireframe_to_Web_OpenCV_Documentation.pdf
+generate_opencv_pdf.py
+opencv_documentation.html
