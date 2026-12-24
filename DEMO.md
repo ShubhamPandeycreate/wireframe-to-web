@@ -16,7 +16,7 @@ minutes, with what to say and what to avoid.
    today. If it shows an error card, present with Classical CV and Ollama.
 
 **Cloud budget.** The free Gemini tier is 20 requests a day per model. The
-fallback chain spreads that over four models, but rehearsing uses the same
+fallback chain spreads that over several fallback models, but rehearsing uses the same
 allowance as presenting. Rehearse on Classical CV, which is free and instant.
 
 ## The walkthrough

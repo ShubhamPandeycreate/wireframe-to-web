@@ -13,8 +13,7 @@ Build an interactive web application that accepts hand-drawn wireframes (via dig
 ### 1.2 Resource & Hardware Constraints
 - **Budget**: $0 (100% free tier / open-source infrastructure).
 - **Available Hardware**:
-  - 1x Laptop with NVIDIA GeForce RTX 4060 (8 GB VRAM)
-  - 1x Laptop with NVIDIA GeForce RTX 4050 (6 GB VRAM)
+  - Consumer laptop GPUs with 6–8 GB VRAM
 - **Team Size**: 3 students.
 - **Duration**: ~2.5 weeks.
 
@@ -25,11 +24,11 @@ Build an interactive web application that accepts hand-drawn wireframes (via dig
 | Tier | Engine | Model | Latency | Deployment | Role |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Primary (Cloud)** | Google AI Studio | **Gemini 2.0 Flash** | ~1-2s (streaming) | Cloud API (Free tier) | High-speed primary code generator. Streams tokens at ~120-150 tps. Zero local compute load. |
-| **Fallback (Local)** | Ollama | **Qwen2.5-VL (7B or 3B)** | ~3-6s | Local GPU (RTX 4060 / 4050) | Offline emergency runner. Operates without internet or external API dependencies if campus Wi-Fi drops. |
+| **Fallback (Local)** | Ollama | **Qwen2.5-VL (7B or 3B)** | ~3-6s | Local GPU (6-8 GB VRAM) | Offline emergency runner. Operates without internet or external API dependencies if campus Wi-Fi drops. |
 
 ### Why This Dual Strategy Works:
 1. **Gemini 2.0 Flash** provides instant multimodal token streaming via the Google GenAI SDK. Its generous free tier (15 RPM) easily supports student testing.
-2. **Qwen2.5-VL** running via Ollama (`qwen2.5-vl:7b` requires ~5 GB VRAM in 4-bit quantization, fitting comfortably on both the 4060 and 4050 laptops) guarantees your viva presentation will never fail due to captive portals, network lag, or API rate limits.
+2. **Qwen2.5-VL** running via Ollama (`qwen2.5-vl:7b` requires ~5 GB VRAM in 4-bit quantization, fitting comfortably on 6–8 GB VRAM laptops) guarantees your viva presentation will never fail due to captive portals, network lag, or API rate limits.
 
 ---
 
@@ -185,7 +184,7 @@ wireframe-generator/
   - Person B implements chat turn memory so users can modify generated components.
   - Person C builds chat bar beneath the preview with quick-action chips ("Dark Mode", "Add Footer", "Round Corners").
 - **Days 8 - 9 (Local Offline Runner & Paper Upload)**
-  - Person B configures local Ollama runner on the RTX 4060 laptop.
+  - Person B configures local Ollama runner on a local GPU laptop.
   - Person A adds file upload and webcam snapshot for real paper drawings.
   - Person C adds responsive viewport switcher (Desktop, Tablet, Mobile).
   - **Milestone 2**: Complete round-trip pipeline supporting iterative modifications and offline execution.

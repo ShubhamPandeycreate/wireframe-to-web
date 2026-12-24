@@ -1,4 +1,5 @@
 import base64
+import html
 import json
 import logging
 import re
@@ -62,10 +63,13 @@ async def check_ollama_status() -> Tuple[bool, List[str]]:
 
 def render_error_card(title: str, message: str, action_command: str = "") -> str:
     """Return a styled Tailwind warning card instead of a silent HTML comment."""
+    safe_title = html.escape(title)
+    safe_message = html.escape(message)
+    safe_command = html.escape(action_command)
     cmd_block = f"""
     <div class="mt-4 p-3 bg-slate-950 border border-slate-800 rounded-lg text-left">
       <div class="text-[11px] text-slate-400 font-sans mb-1 font-medium">Run this in terminal:</div>
-      <code class="text-xs font-mono text-emerald-400 font-semibold selection:bg-emerald-500 selection:text-black">{action_command}</code>
+      <code class="text-xs font-mono text-emerald-400 font-semibold selection:bg-emerald-500 selection:text-black">{safe_command}</code>
     </div>
     """ if action_command else ""
 
@@ -75,8 +79,8 @@ def render_error_card(title: str, message: str, action_command: str = "") -> str
         <div class="w-12 h-12 bg-amber-500/10 text-amber-400 rounded-xl flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
           !
         </div>
-        <h3 class="text-base font-bold text-slate-100">{title}</h3>
-        <p class="text-xs text-slate-400 mt-2 leading-relaxed">{message}</p>
+        <h3 class="text-base font-bold text-slate-100">{safe_title}</h3>
+        <p class="text-xs text-slate-400 mt-2 leading-relaxed">{safe_message}</p>
         {cmd_block}
       </div>
     </div>
@@ -154,7 +158,7 @@ async def stream_ollama(
         if not vision_candidates:
             yield render_error_card(
                 title="Vision Model Missing in Ollama",
-                message=f"Model '{settings.OLLAMA_MODEL}' was not found in Ollama. For your RTX 4050 (6GB VRAM), we recommend pulling 'qwen2.5vl:3b'.",
+                message=f"Model '{settings.OLLAMA_MODEL}' was not found in Ollama. For a 6GB VRAM consumer GPU, we recommend pulling 'qwen2.5vl:3b'.",
                 action_command="ollama pull qwen2.5vl:3b"
             )
             return
@@ -262,7 +266,7 @@ async def stream_ollama(
                     else:
                         yield render_error_card(
                             title="No Component Generated",
-                            message="The local vision model processed the wireframe but did not output HTML. For best local performance on RTX 4050, 'qwen2.5vl:3b' is recommended."
+                            message="The local vision model processed the wireframe but did not output HTML. Pulling 'qwen2.5vl:3b' is recommended for local inference."
                         )
     except Exception as e:
         logger.exception("Ollama stream failed (model=%s)", target_model)

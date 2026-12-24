@@ -4,11 +4,14 @@ from pydantic import BaseModel, Field
 # A 1024x1024 PNG sketch base64-encodes to roughly 1 MB; 8 MB leaves ample room
 # for photo uploads while keeping a single request from exhausting memory.
 MAX_IMAGE_CHARS = 8 * 1024 * 1024
+MAX_PROMPT_CHARS = 16_000
+MAX_CODE_CHARS = 200_000
+MAX_HISTORY_ITEMS = 40
 
 
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant", "system"]
-    content: str
+    content: str = Field(..., max_length=MAX_CODE_CHARS)
 
 
 class GenerateRequest(BaseModel):
@@ -19,14 +22,17 @@ class GenerateRequest(BaseModel):
     )
     prompt: Optional[str] = Field(
         "",
+        max_length=MAX_PROMPT_CHARS,
         description="Optional textual instruction or refinement prompt"
     )
     history: List[ChatMessage] = Field(
         default_factory=list,
+        max_length=MAX_HISTORY_ITEMS,
         description="Conversation turns for iterative refinement"
     )
     current_code: Optional[str] = Field(
         None,
+        max_length=MAX_CODE_CHARS,
         description="Current HTML code for contextual refinement"
     )
     engine: Optional[Literal["gemini", "ollama", "cv"]] = Field(

@@ -62,3 +62,9 @@ backend/eval/dataset/
 Wireframe_to_Web_OpenCV_Documentation.pdf
 generate_opencv_pdf.py
 opencv_documentation.html
+
+# Additional secret and key files
+.env.*
+!.env.example
+*.pem
+*.key

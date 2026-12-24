@@ -331,7 +331,7 @@ html_content = """<!DOCTYPE html>
   <ul>
     <li><strong>Classical Computer Vision Engine:</strong> Pure OpenCV geometry. Zero machine learning, zero network calls, runs in 0.5s, 100% deterministic.</li>
     <li><strong>Cloud Vision Model:</strong> Google Gemini 3.8 Flash with ordered quality fallbacks (Groq & OpenRouter). Delivers modern aesthetics and context copywriting.</li>
-    <li><strong>Local Edge AI Engine:</strong> Offline Ollama vision model running on consumer GPUs (RTX 4050 6GB) at ~100 tokens/sec with our reasoning-bypass prefill.</li>
+    <li><strong>Local Edge AI Engine:</strong> Offline Ollama vision model running on consumer GPUs (6GB+ VRAM) at ~100 tokens/sec with our reasoning-bypass prefill.</li>
   </ul>
 
   <h2>2. Problem Statement & Commercial Need</h2>
@@ -385,7 +385,7 @@ html_content = """<!DOCTYPE html>
 
     <div class="flow-row">
       <div class="flow-card" style="background:#f8fafc; border-color:#cbd5e1; width:100%;">
-        <strong>Sandboxed Live Preview (&lt;iframe&gt;) + Monaco Code Editor</strong>
+        <strong>Sandboxed Live Preview (&lt;iframe&gt;) + Live Code Viewer</strong>
         Tailwind CSS CDN runtime • Origin isolation • Responsive Desktop / Tablet (768px) / Mobile (375px) viewports
       </div>
     </div>
@@ -558,17 +558,17 @@ html_content = """<!DOCTYPE html>
       <tr>
         <td><strong>2:00 – 3:30</strong></td>
         <td>Click <strong>Upload/Cam</strong> ➔ choose <code>sample-photo.jpg</code>.</td>
-        <td><em>"Here is a smartphone photo of paper: tilted, uneven shadows, on a wooden desk. Our pinhole camera model automatically locates the corners, recovers true sheet proportions, and unwarps it into a flat scan."</em></td>
+        <td><em>"Here is a synthetic tilted wireframe photo simulating camera perspective distortion and uneven lighting. Our pinhole camera model automatically locates the corners, recovers true sheet proportions, and unwarps it into a flat scan."</em></td>
       </tr>
       <tr>
         <td><strong>3:30 – 4:30</strong></td>
         <td>Switch to <strong>Gemini Flash</strong>. Generate SaaS Landing.</td>
-        <td><em>"Now we switch to Cloud AI. Notice how Gemini crafts realistic copy, button states, and Unsplash imagery. Click the chip 'Switch to dark slate theme' to demonstrate live multi-turn conversational refinement."</em></td>
+        <td><em>"Now we switch to Cloud AI. Notice how Gemini crafts realistic copy, button states, and seeded Picsum imagery. Click the chip 'Switch to dark slate theme' to demonstrate live multi-turn conversational refinement."</em></td>
       </tr>
       <tr>
         <td><strong>4:30 – 5:30</strong></td>
         <td>Switch to <strong>Local Ollama</strong>. Pick <strong>Auth Modal</strong> preset.</td>
-        <td><em>"This runs 100% offline on my laptop's RTX 4050 GPU at 100 tokens/sec. We solved the reasoning loop trap, and by feeding the classical CV outline hint to Ollama, it builds a complete sign-in card without internet."</em></td>
+        <td><em>"This runs 100% offline on a local consumer GPU at ~100 tokens/sec. We solved the reasoning loop trap, and by feeding the classical CV outline hint to Ollama, it builds a complete sign-in card without internet."</em></td>
       </tr>
       <tr>
         <td><strong>5:30 – 6:00</strong></td>
@@ -597,7 +597,7 @@ html_content = """<!DOCTYPE html>
 
   <div class="qa-box">
     <div class="qa-question"><span>Q4.</span> How do you prevent malicious code execution in the generated HTML?</div>
-    <div class="qa-answer">The preview sandbox is rendered inside an origin-isolated <code>&lt;iframe&gt;</code>. Pop-out export tabs use an opaque <code>blob:</code> URL instead of <code>about:blank</code>, preventing cross-window DOM traversal. On the client side, <code>sanitizeHtmlStream</code> strips nested script blocks and markdown wrappers prior to rendering.</div>
+    <div class="qa-answer">The preview sandbox is rendered inside an origin-isolated <code>&lt;iframe sandbox="allow-scripts"&gt;</code> (without <code>allow-same-origin</code>). Pop-out export tabs use an opaque <code>blob:</code> URL instead of <code>about:blank</code>, preventing cross-window DOM traversal. On the client side, <code>sanitizeHtmlStream</code> strips markdown fences and outer document wrappers (<code>&lt;!DOCTYPE&gt;</code>, <code>&lt;html&gt;</code>, <code>&lt;head&gt;</code>, <code>&lt;body&gt;</code>); it does not strip <code>&lt;script&gt;</code> tags, so isolation relies on the iframe sandbox and opaque origin.</div>
   </div>
 
   <div class="footer-bar">
@@ -684,27 +684,59 @@ html_content = """<!DOCTYPE html>
 </html>
 """
 
-html_path = os.path.abspath("c:/VS code/python/wireframetoweb/documentation.html")
-pdf_path = os.path.abspath("c:/VS code/python/wireframetoweb/Wireframe_to_Web_Documentation.pdf")
+import shutil
+import tempfile
+
+base_dir = os.path.dirname(os.path.abspath(__file__))
+html_path = os.path.join(base_dir, "documentation.html")
+pdf_path = os.path.join(base_dir, "Wireframe_to_Web_Documentation.pdf")
 
 with open(html_path, "w", encoding="utf-8") as f:
     f.write(html_content)
 
-edge_path = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+def find_browser():
+    for name in ("msedge", "microsoft-edge", "google-chrome", "chromium", "chromium-browser", "chrome"):
+        found = shutil.which(name)
+        if found:
+            return found
+    candidates = [
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return path
+    return None
+
+browser_path = find_browser()
+if not browser_path:
+    raise RuntimeError("No Chromium-based browser (Edge/Chrome) found to render PDF.")
+
+temp_pdf = os.path.join(tempfile.gettempdir(), f"wireframe_doc_{int(time.time())}.pdf")
 cmd = [
-    edge_path,
+    browser_path,
     "--headless",
+    "--no-sandbox",
+    "--disable-gpu",
     "--no-pdf-header-footer",
     "--run-all-compositor-stages-before-draw",
-    f"--print-to-pdf={pdf_path}",
-    html_path
+    f"--print-to-pdf={temp_pdf}",
+    html_path,
 ]
 
-print("Rendering 4-page PDF via headless Edge...")
+print("Rendering 4-page PDF via headless browser...")
 res = subprocess.run(cmd, capture_output=True, text=True)
 time.sleep(2)
 
-if os.path.exists(pdf_path):
+if os.path.exists(temp_pdf) and os.path.getsize(temp_pdf) > 0:
+    shutil.copy2(temp_pdf, pdf_path)
+    try:
+        os.remove(temp_pdf)
+    except OSError:
+        pass
     size_kb = os.path.getsize(pdf_path) / 1024
     print(f"SUCCESS! Clean PDF generated at: {pdf_path} ({size_kb:.1f} KB)")
 else:

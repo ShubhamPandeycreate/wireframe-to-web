@@ -172,7 +172,7 @@ export default function App() {
             >
               <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass('ollama')}`} />
               <Laptop className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Local Ollama (RTX GPU)</span>
+              <span>Local Ollama (Local GPU)</span>
             </button>
           </div>
         </div>

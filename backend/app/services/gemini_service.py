@@ -259,7 +259,7 @@ async def stream_gemini(
         raise  # the caller turns this into an error banner, not page content
     except Exception as e_genai:
         logger.exception("Gemini client initialisation failed")
-        yield _error_card("Initialization Error", str(e_genai))
+        yield _error_card("Initialization Error", html.escape(str(e_genai)))
 
 
 def _plain(errors: list) -> str:

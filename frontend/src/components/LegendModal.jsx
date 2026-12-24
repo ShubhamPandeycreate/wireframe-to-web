@@ -15,7 +15,7 @@ export default function LegendModal({ isOpen, onClose }) {
       icon: <ImageIcon className="w-5 h-5 text-sky-400" />,
       symbol: 'Rectangle with internal "X"',
       semantic: 'Image Container',
-      output: 'Responsive <img> with relevant high-res Unsplash photo or placeholder container'
+      output: 'Responsive <img> with a seeded Picsum photo (picsum.photos) or placeholder container'
     },
     {
       icon: <MousePointerClick className="w-5 h-5 text-emerald-400" />,

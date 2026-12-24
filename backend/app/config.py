@@ -9,11 +9,11 @@ class Settings(BaseSettings):
     # Tried in order after GEMINI_MODEL; comma-separated. The free tier allows
     # 20 requests a day *per model*, so each extra model here is another 20, and
     # the Lite models run on separate capacity that stays up when Flash is busy.
-    GEMINI_FALLBACK_MODEL: str = "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+    GEMINI_FALLBACK_MODEL: str = "gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash,gemini-flash-latest,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest"
     # Per-attempt deadline for a Gemini call, in milliseconds. A multimodal
     # generation routinely runs tens of seconds; the API also refuses anything
     # under 10000 outright.
-    GEMINI_TIMEOUT_MS: int = 60000
+    GEMINI_TIMEOUT_MS: int = 45000
     # Cloud fallbacks, tried in this order when Gemini cannot answer. A
     # provider is skipped unless its key is set.
     OPENROUTER_API_KEY: str = ""

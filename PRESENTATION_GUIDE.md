@@ -14,7 +14,7 @@
 Most AI prototyping tools rely solely on massive cloud-based vision models (like GPT-4o or Claude 3.5 Sonnet). Our project introduces a **three-tier hybrid architecture**:
 1. **Classical Computer Vision Engine**: Pure OpenCV geometry. Zero AI, zero network requests, deterministic, runs in **under 0.5 seconds**.
 2. **Cloud Vision-Language Engine**: Google Gemini 3.8 Flash with a prioritized fallback chain, backed up by Groq and OpenRouter.
-3. **Local Edge AI Engine**: Offline Ollama vision model (`qwen3-vl:2b` / `qwen2.5vl:3b`) running directly on consumer laptop GPUs (e.g., RTX 4050 6GB) at **~100 tokens/sec**, guided by structural hints from the classical CV detector.
+3. **Local Edge AI Engine**: Offline Ollama vision model (`qwen3-vl:2b` / `qwen2.5vl:3b`) running directly on consumer GPUs (6GB+ VRAM) at **~100 tokens/sec**, guided by structural hints from the classical CV detector.
 
 In addition, it features a **pinhole camera perspective rectification pipeline** that automatically detects skewed paper wireframes from photos, unwarps them to their true geometric proportions, cleans up lighting and shadows, and streams live code into an origin-isolated sandbox preview.
 
@@ -44,7 +44,7 @@ flowchart TD
         D --> E{"Engine Selector"}
         E -->|"Engine: Classical CV"| F["Classical CV Pipeline (OpenCV Geometry)"]
         E -->|"Engine: Cloud Gemini"| G["Cloud VLM Pipeline (Gemini 3.8 Flash)"]
-        E -->|"Engine: Local Ollama"| H["Edge AI Pipeline (Qwen3-VL on RTX GPU)"]
+        E -->|"Engine: Local Ollama"| H["Edge AI Pipeline (Qwen3-VL on Local GPU)"]
         
         F -.->|"Layout Outline Hint"| H
         G -.->|"API Overload / Quota Exceeded"| I["Cloud Fallbacks (Groq / OpenRouter)"]
@@ -55,7 +55,7 @@ flowchart TD
         G --> J
         I --> J
         H --> J
-        J --> K["Monaco / Live Code Viewer"]
+        J --> K["Live Code Viewer"]
         J --> L["Sanitized Preview Engine"]
         L --> M["Origin-Isolated Sandboxed <iframe>"]
         M --> N["Responsive Viewports (Desktop / Tablet / Mobile)"]
@@ -94,7 +94,7 @@ flowchart TD
 ### Engine 3: Local Offline Edge AI (Ollama + Qwen3-VL)
 - **Philosophy**: Absolute privacy, zero cloud dependency, running on personal hardware.
 - **Model**: `qwen3-vl:2b` or `qwen2.5vl:3b`.
-- **Hardware Requirement**: Runs smoothly on a standard consumer laptop GPU (e.g., NVIDIA RTX 4050 6GB VRAM) generating at **~100 tokens per second**.
+- **Hardware Requirement**: Runs smoothly on a standard consumer GPU (6GB+ VRAM) generating at **~100 tokens per second**.
 - **The Breakthrough "Thinking Bypass" Fix**:
   - *The Trap*: Qwen3-VL is a reasoning vision model. By default, Ollama routes its internal chain-of-thought into `<think>...</think>` tags, burning through thousands of tokens in thinking mode before outputting any HTML, which caused client timeouts.
   - *Our Solution*: We inject an assistant prefill message: `{"role": "assistant", "content": "<think>\n</think>\n"}`. This instantly closes the thinking block, forcing the model to emit HTML tokens directly into the live content stream on token #1!
@@ -147,9 +147,9 @@ Why not simply measure the quadrilateral's 4 sides in the photo?
 | :--- | :--- | :--- |
 | **0:00 - 0:30** | Open `http://localhost:5173`. Click **Guide** modal. | "Wireframe to Web converts raw hand-drawn sketches into responsive Tailwind web apps. We support standard UI shorthand: boxes with Xs are images, lines are text, and circles are avatars." |
 | **0:30 - 2:00** | Select **Classical CV** engine. Click **SaaS Landing** preset ➔ **Generate Code**. | "Notice the speed: the page appeared in under 0.5 seconds. Crucially, **no AI was used here**. This is pure computer vision running contour hierarchy analysis. Open the **CV Pipeline** tab to show the raw edges, binarized strokes, and detected bounding boxes." |
-| **2:00 - 3:30** | Click **Upload/Cam** ➔ choose `sample-photo.jpg`. | "Here is a real photo taken with a smartphone: tilted, uneven lighting, on a wooden desk. Our backend automatically finds the paper corners, computes the focal length using vanishing point geometry, unwarps it into a flat scan, and generates the layout." |
-| **3:30 - 4:30** | Switch to **Gemini Flash**. Generate SaaS Landing. | "Now we switch to the Cloud AI engine. Notice how Gemini adds copywriting, aesthetic spacing, and real Unsplash imagery. Now watch conversational refinement: click the prompt chip *'Switch to dark slate theme'*—it updates the component in real time." |
-| **4:30 - 5:30** | Switch to **Local Ollama**. Pick **Auth Modal** preset. | "This runs 100% offline on my laptop's RTX 4050 GPU at 100 tokens/sec. Small models normally get confused by forms, but because we feed our classical CV layout hint into the prompt, it builds a complete sign-in card without needing internet." |
+| **2:00 - 3:30** | Click **Upload/Cam** ➔ choose `sample-photo.jpg`. | "Here is a synthetic tilted wireframe photo simulating camera perspective distortion and uneven lighting. Our backend automatically finds the paper corners, computes the focal length using vanishing point geometry, unwarps it into a flat scan, and generates the layout." |
+| **3:30 - 4:30** | Switch to **Gemini Flash**. Generate SaaS Landing. | "Now we switch to the Cloud AI engine. Notice how Gemini adds copywriting, aesthetic spacing, and seeded Picsum imagery. Now watch conversational refinement: click the prompt chip *'Switch to dark slate theme'*—it updates the component in real time." |
+| **4:30 - 5:30** | Switch to **Local Ollama**. Pick **Auth Modal** preset. | "This runs 100% offline on a local consumer GPU at ~100 tokens/sec. Small models normally get confused by forms, but because we feed our classical CV layout hint into the prompt, it builds a complete sign-in card without needing internet." |
 | **5:30 - 6:00** | Show **Responsive Toggles** & **Export**. | "We can preview this instantly in Desktop, Tablet (768px), and Mobile (375px) viewports, or copy the production HTML with one click." |
 
 ---
@@ -187,7 +187,7 @@ Why not simply measure the quadrilateral's 4 sides in the photo?
 ### Q6: How does the application prevent malicious code execution in the generated HTML?
 > **Answer**:
 > 1. **Origin Isolation**: The live preview renders inside an `<iframe>` sandbox. In export/pop-out tabs, HTML is served via an opaque `blob:` URL rather than an unconstrained `about:blank` window, preventing cross-window DOM access.
-> 2. **Client-Side Stream Sanitizer**: [`sanitizeHtmlStream`](file:///c:/VS%20code/python/wireframetoweb/frontend/src/lib/sanitizeHtml.js#L15-L25) strips nested `<script>` tags, markdown code blocks, and extraneous `<!DOCTYPE>` wrappers before injection.
+> 2. **Client-Side Wrapper Stripper**: [`sanitizeHtmlStream`](frontend/src/lib/sanitizeHtml.js#L15-L25) strips markdown code fences and outer `<!DOCTYPE>`, `<html>`, `<head>...</head>`, and `<body>` wrappers before injection. It does **not** strip `<script>` tags; script isolation relies on `sandbox="allow-scripts"` (without `allow-same-origin`) in the preview iframe and the opaque `blob:` URL pop-out.
 
 ### Q7: What are the current limitations of the system?
 > **Answer**:
@@ -221,7 +221,7 @@ From our automated test harness (`backend/eval/`):
 - **Top 3 numbers to memorize**:
   - **~0.5s**: Generation time of the Classical CV engine.
   - **0.1%**: Aspect ratio accuracy of our pinhole perspective solver.
-  - **~100 t/s**: Generation speed of our local Ollama model on RTX 4050 GPU.
+  - **~100 t/s**: Generation speed of our local Ollama model on a consumer GPU.
 - **Backup plan if WiFi dies during presentation**: Switch the engine dropdown to **Classical CV** or **Local Ollama**; the demo will run 100% locally with zero internet!
 
 ---

@@ -17,7 +17,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
     and the same sketch always gives the same page.
   - **Cloud**: Gemini Flash, with a chain of fallback models and then
     Groq and OpenRouter behind it.
-  - **Local**: a vision model under Ollama (`qwen2.5vl:7b`), for when there is
+  - **Local**: a vision model under Ollama (`qwen3-vl:2b`), for when there is
     no internet. It is given the classical detector's reading of the layout to
     work from.
 - **Interactive Sketch Studio**: Freehand drawing pad with undo/redo, brush size/eraser, and quick-load wireframe presets.
@@ -62,7 +62,7 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
                                     v
 +-----------------------------------------------------------------------+
 |                         REAL-TIME PROCESSING                          |
-|  - Token Stream -> Live Syntax-Highlighted Code Editor                |
+|  - Token Stream -> Live Code Viewer (with Copy & HTML Export)         |
 |  - Debounced Render -> Sandboxed <iframe> with Tailwind CSS CDN       |
 +-----------------------------------+-----------------------------------+
                                     |
@@ -115,9 +115,10 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 │   └── package.json
 ├── start.bat                       # One-click launcher (Windows)
 ├── DEMO.md                         # A walkthrough for presenting the project
-├── sample-photo.jpg                # A photographed sketch to try the upload with
+├── sample-photo.jpg                # Synthetic tilted wireframe render to try uploads with
 ├── test-wireframe.png              # A hand-drawn sketch
 ├── PROPOSED_CHANGES.pdf            # Change report
+├── LICENSE                         # MIT License
 └── README.md
 ```
 
@@ -125,11 +126,11 @@ This project is an AI-powered UI prototyping system designed to bridge the gap b
 
 ## Team & Responsibilities
 
-| Team Member | Role | Focus Areas |
-| :--- | :--- | :--- |
-| **Team Head** (Person A) | Lead & Frontend Core | Project architecture, Digital Canvas studio, high-contrast image processing, Paper sketch & webcam modal, Legend UI. |
-| **Teammate B** | Backend & AI Pipeline | FastAPI SSE streaming, Gemini Flash integration, local Ollama vision-model fallback, system prompts & multi-turn memory. |
-| **Teammate C** | UI Preview & Refinement | Sandboxed iframe rendering with Tailwind CDN, live code editor, conversational chat bar, responsive viewports. |
+| Role | Focus Areas |
+| :--- | :--- |
+| **Lead & Frontend Core** | Project architecture, Digital Canvas studio, high-contrast image processing, Paper sketch & webcam modal, Legend UI. |
+| **Backend & AI Pipeline** | FastAPI SSE streaming, Gemini Flash integration, local Ollama vision-model fallback, system prompts & multi-turn memory. |
+| **UI Preview & Refinement** | Sandboxed iframe rendering with Tailwind CDN, live code viewer, conversational chat bar, responsive viewports. |
 
 ---
 
@@ -153,6 +154,8 @@ the header. Get a free key at https://aistudio.google.com/apikey.
 
 The manual steps below are the same thing by hand, and are what to use on
 macOS/Linux.
+
+> **Security note:** The backend binds `HOST=0.0.0.0` by default and has no authentication or rate limiting. It is intended for local use only—set `HOST=127.0.0.1` or place it behind authentication and rate limiting before exposing it on a shared network or the internet.
 
 ### 1. Backend Setup
 ```bash
@@ -189,8 +192,9 @@ answers:
 **The free Gemini tier allows 20 requests a day per model.** That is the limit
 that matters for a demo: twenty generations and a model refuses until the next
 day. Each model has its own allowance and a refusal comes back in about a
-second, so the default fallback list has three more models, two of them Lite
-models on separate capacity. Usage is shown at https://ai.dev/rate-limit.
+second, so the default fallback list includes seven models (`gemini-3.7-flash`
+through `gemini-flash-lite-latest`), including Lite models on separate capacity.
+Usage is shown at https://ai.dev/rate-limit.
 
 Groq and OpenRouter are skipped unless `GROQ_API_KEY` / `OPENROUTER_API_KEY` are
 set in `backend/.env`. Groq comes first because it answers in about seven
@@ -240,8 +244,8 @@ Each stage degrades gracefully: with no page outline found the image is still
 cleaned, and if the backend is unreachable the original photo is used. The
 upload dialog reports which happened and can switch back to the original.
 
-`sample-photo.jpg` in the project root is a photographed wireframe for trying
-it out.
+`sample-photo.jpg` in the project root is a synthetic tilted wireframe render
+for trying it out.
 
 ### Classical CV Engine
 
@@ -376,7 +380,7 @@ cd backend && .venv\Scripts\python.exe -m unittest discover -s tests -t .
 | Wireframe Symbol | Semantic Translation | Generated Tailwind Component |
 | :--- | :--- | :--- |
 | **Top horizontal bar with text** | Navigation Header | `<nav class="flex justify-between items-center px-6 py-4 border-b">` |
-| **Rectangle with internal 'X'** | Image Placeholder | Image container with high-res themed Unsplash URL |
+| **Rectangle with internal 'X'** | Image Placeholder | Image container with seeded Picsum URL (`picsum.photos`) |
 | **Rounded box with short text** | Action Button | `<button class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition">` |
 | **Parallel horizontal lines** | Typography / Body | Semantic `<p>` or `<h2>` with realistic copy |
 | **Adjacent vertical boxes** | Card Grid | Responsive `<div class="grid grid-cols-1 md:grid-cols-3 gap-6">` |
@@ -386,4 +390,4 @@ cd backend && .venv\Scripts\python.exe -m unittest discover -s tests -t .
 ---
 
 ## License
-Academic / Open Source Project. Built for demonstration and research purposes.
+Released under the [MIT License](LICENSE).
